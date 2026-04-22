@@ -6,7 +6,6 @@ use std::io::{Write, Read};
 use std::io;
 use std::path::Path;
 use std::fs::OpenOptions;
-
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Subject {
     pub root: Option<Topic>
@@ -22,13 +21,8 @@ impl Default for Subject {
 }
 
 impl Subject {
-    pub fn new(difficulty: i32, understanding: i32, name: String) -> Subject{
-        let mut subject = Subject::default();
-        subject.root = Some(Topic::new(
-            difficulty,
-            understanding,
-            name));
-        subject
+    pub fn new() -> Subject{
+        Subject::default()
     }
     // load
     pub fn load() -> Result<Subject, io::Error>{
