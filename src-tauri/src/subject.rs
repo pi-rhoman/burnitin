@@ -8,14 +8,16 @@ use std::path::Path;
 use std::fs::OpenOptions;
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Subject {
-    pub root: Option<Topic>
+    pub root: Option<Topic>,
+    next_id: i32,
 }
 
 impl Default for Subject {
     fn default() -> Self {
 
         Self {
-            root:None
+            root:None,
+            next_id:0
         }
     }
 }
@@ -61,6 +63,13 @@ impl Subject {
         file.flush()?;
         Ok(())
     }
+
+    pub fn next_id(&mut self) -> i32 {
+        let this_id = self.next_id;
+        self.next_id += 1;
+        this_id
+    }
+
 }
 
 #[derive(Error, Debug)]

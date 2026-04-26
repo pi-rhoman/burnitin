@@ -1,1 +1,1 @@
-{"root":{"id":0,"difficulty":1,"understanding":1,"name":"Rust","subtopics":[]}}
+{"root":{"id":0,"difficulty":5,"understanding":2,"name":"Rust","subtopics":[{"id":1,"difficulty":4,"understanding":3,"name":"lifetimes","subtopics":[]},{"id":2,"difficulty":4,"understanding":3,"name":"modules","subtopics":[{"id":3,"difficulty":4,"understanding":3,"name":"mod","subtopics":[]},{"id":4,"difficulty":4,"understanding":3,"name":"use","subtopics":[]}]}]},"next_id":5}
