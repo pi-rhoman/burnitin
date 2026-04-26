@@ -96,21 +96,20 @@ fn load(state: State<'_, Mutex<SubjectState>>) -> Result<Subject, Error>{
 #[tauri::command]
 fn get_parent(state: State<'_, Mutex<SubjectState>>, id: i32) -> Result<Option<Topic>,Error>{
     let mut state = state.lock()?;
-    let root = state.subject.root.as_ref().unwrap();
+    let root = state.subject.root.as_mut().unwrap();
     let mut binding = root.clone();
     let topic = binding.get_subtopic(id).unwrap();
-    let parent = topic.get_parent(root.clone());
-    Ok(parent)
+    let parent = Topic::get_parent(root, id);
+    Ok(parent.cloned())
 }
 
 #[tauri::command]
 fn remove_subtopic(state: State<'_, Mutex<SubjectState>>, id: i32) -> Result<Subject,Error>{
     let mut state = state.lock()?;
     let root = state.subject.root.as_mut().unwrap();
-    let topic = root.get_subtopic(id).unwrap();
-    match topic.clone().get_parent(root.clone()){
+    match Topic::get_parent(root, id){
         None => state.subject.root = None,
-        Some(mut parent) => parent.remove_subtopic(id)?
+        Some(parent) => parent.remove_subtopic(id)?
     }
     Ok(state.subject.clone())
 }
@@ -123,7 +122,7 @@ pub fn run() {
             save,
             load,
             add_subtopic,
-            remove_subtopic,
+           remove_subtopic,
             get_parent
         ])
         .run(tauri::generate_context!())

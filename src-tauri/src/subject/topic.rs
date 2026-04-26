@@ -47,14 +47,14 @@ impl Topic {
             None
         }
     }    
-    pub fn get_parent(&self, root:Topic) -> Option<Topic>{
-        if self.id == 0 {
+    pub fn get_parent(root:&mut Topic, id:i32) -> Option<&mut Topic>{
+        if id == 0 {
             return None
-        } else if root.subtopics.clone().into_iter().find(|t| t.id == self.id).is_some(){
+        } else if root.subtopics.clone().into_iter().find(|t| t.id == id).is_some(){
             return Some(root)
         } else{
-            for subtopic in root.subtopics {
-                match self.get_parent(subtopic){
+            for subtopic in &mut root.subtopics {
+                match Topic::get_parent(subtopic, id){
                     Some(root) => return Some(root),
                     None => continue
                 };
