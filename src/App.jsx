@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import Tree from "./Tree";
 
 function App() {
 	const [subject, setSubject] = useState(null);
@@ -45,7 +46,7 @@ function App() {
 			<button onClick={addTopic}>Add Topic</button>
 			<button onClick={removeSubtopic}>Remove Subtopic</button>
 			<button onClick={getParent}>Get Parent</button>
-			<p>The subject is:{JSON.stringify(subject)}</p>
+			<Tree data={subject} />
 		</div>
 	)
 }
