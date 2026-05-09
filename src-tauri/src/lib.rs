@@ -63,10 +63,43 @@ fn create_subject(difficulty: i32, understanding: i32, name: String, state: Stat
     Ok(subject)
 }
 
+
 #[tauri::command]
-fn add_subtopic(state: State<'_, Mutex<SubjectState>>, id: i32, difficulty: i32, understanding: i32, name: String) -> Result<Subject,Error>{
+fn set_difficulty(state: State<'_, Mutex<SubjectState>>, id: i32, difficulty: i32) -> Result<Subject,Error>{
     let mut state = state.lock()?;
     let next_id = state.subject.next_id();
+    //todo: remove this unwrap and replace with root topic is none
+    let root = state.subject.root.as_mut().unwrap();
+    let topic = root.get_subtopic(id).unwrap();
+    topic.set_difficulty(difficulty);
+    Ok(state.subject.clone())
+}
+#[tauri::command]
+fn set_understanding(state: State<'_, Mutex<SubjectState>>, id: i32, understanding: i32) -> Result<Subject,Error>{
+    let mut state = state.lock()?;
+    let next_id = state.subject.next_id();
+    //todo: remove this unwrap and replace with root topic is none
+    let root = state.subject.root.as_mut().unwrap();
+    let topic = root.get_subtopic(id).unwrap();
+    topic.set_understanding(understanding);
+    Ok(state.subject.clone())
+}
+
+#[tauri::command]
+fn set_name(state: State<'_, Mutex<SubjectState>>, id: i32, name: String) -> Result<Subject,Error>{
+    let mut state = state.lock()?;
+    let next_id = state.subject.next_id();
+    //todo: remove this unwrap and replace with root topic is none
+    let root = state.subject.root.as_mut().unwrap();
+    let topic = root.get_subtopic(id).unwrap();
+    topic.set_name(name);
+    Ok(state.subject.clone())
+}
+#[tauri::command]
+fn add_subtopic(state: State<'_, Mutex<SubjectState>>, id: i32, difficulty: i32, understanding: i32, name: String) -> Result<(Subject, i32),Error>{
+    let mut state = state.lock()?;
+    let next_id = state.subject.next_id();
+    //todo: remove this unwrap and replace with an error saying root topic is none
     let root = state.subject.root.as_mut().unwrap();
     let topic = root.get_subtopic(id).unwrap();
     topic.add_subtopic(Topic::new(
@@ -74,7 +107,7 @@ fn add_subtopic(state: State<'_, Mutex<SubjectState>>, id: i32, difficulty: i32,
             difficulty,
             understanding,
             name));
-    Ok(state.subject.clone())
+    Ok((state.subject.clone(), next_id))
 }
 
 #[tauri::command]
@@ -122,7 +155,10 @@ pub fn run() {
             save,
             load,
             add_subtopic,
-           remove_subtopic,
+            remove_subtopic,
+            set_difficulty,
+            set_understanding,
+            set_name,
             get_parent
         ])
         .run(tauri::generate_context!())

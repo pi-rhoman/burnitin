@@ -21,6 +21,15 @@ impl Topic {
         topic
     }
     
+    pub fn set_difficulty(&mut self, difficulty: i32) {
+        self.difficulty = difficulty;
+    }
+    pub fn set_understanding(&mut self, understanding: i32) {
+        self.understanding= understanding;
+    }
+    pub fn set_name(&mut self, name: String) {
+        self.name= name;
+    }
     pub fn add_subtopic(&mut self, subtopic:Topic){
         self.subtopics.push(subtopic);
     }
