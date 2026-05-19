@@ -25,7 +25,7 @@ function InfoBox({
 		setSubject(await invoke("remove_subtopic", {id:topic.data.id}))
 	}
 	async function setUnderstanding (e){
-		let newUnderstanding = Math.floor(topic.data.understanding - e.deltaY/100);
+		let newUnderstanding = topic.data.understanding - e.deltaY/Math.abs(e.deltaY);
 		if (newUnderstanding < 0 ) {
 			newUnderstanding = 0;
 		} else if (newUnderstanding > 99) {
@@ -34,7 +34,7 @@ function InfoBox({
 		setSubject(await invoke("set_understanding", {id: topic.data.id, understanding:newUnderstanding}));
 	}
 	async function setDifficulty(e){
-		let newDifficulty= Math.floor(topic.data.difficulty- e.deltaY/100);
+		let newDifficulty= topic.data.difficulty-  e.deltaY/Math.abs(e.deltaY);
 		if (newDifficulty< 0 ) {
 			newDifficulty= 0;
 		} else if (newDifficulty> 99) {
@@ -46,7 +46,8 @@ function InfoBox({
 		setSubject(await invoke("set_name", {id: topic.data.id, name:e.target.value}));
 	}
 	return (
-		<g  
+		<g 	
+			id="infobox-group"
 			x={0} 
 			y={-topic.y} 
 			transform={"rotate(" + topic.x + ", 0, 0) translate(" + 0 + "," + -topic.y +") "}> 
@@ -98,6 +99,7 @@ function InfoBox({
 				x={"-.5em"} 
 				dy={"-1em"}
 				fontSize={"5em"} 
+				className={"unzoomable"}
 				transform={"rotate(" + -topic.x + ", 0, 0)"} 
 				style={{WebkitUserSelect:"none",
 					textAnchor:"middle"}}
@@ -109,6 +111,7 @@ function InfoBox({
 				x={".5em"} 
 				fontSize={"5em"} 
 				transform={"rotate(" + -topic.x + ", 0, 0)"} 
+				className={"unzoomable"}
 				style={{WebkitUserSelect:"none",
 					textAnchor:"middle"}}
 				onWheel={setDifficulty}
@@ -129,7 +132,7 @@ function InfoBox({
 				transform={"rotate(" + -topic.x + ", 0, 0)"} 
 				fontSize={"2em"}
 				x="-5em" 
-				y="2em" 
+				y="4em" 
 				width="100%" 
 				height="100%"
 			>
@@ -146,28 +149,7 @@ function InfoBox({
 					Add Subtopic
 				</button>
 			</foreignObject>
-		// cancel button
-			<foreignObject
-				transform={"rotate(" + -topic.x + ", 0, 0)"} 
-				fontSize={"2em"}
-				x="-5em" 
-				y="4em" 
-				width="100%" 
-				height="100%"
-			>
-				<button
-					onClick={() => setCurrentTopic(null)}
-					style={{fontSize:"1em", 
-								width:"10em",
-								outline:"none",
-								border:"1px solid black",
-								background:"transparent",
-								textAlign:"center"
-						}}
-				>
-					Cancel	
-				</button>
-			</foreignObject>
+		// delete button
 			<foreignObject
 				transform={"rotate(" + -topic.x + ", 0, 0)"} 
 				fontSize={"2em"}

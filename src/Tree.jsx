@@ -7,19 +7,29 @@ function Tree({
   setSubject,
   currentTopic,
   setCurrentTopic,
-  radius=400
-
+  radius=400,
 }) {
 	var [nodes, setNodes] = useState(null);
+	var [zoom, setZoom] = useState(400);
 	
-
 	// make the svg draggable
 	let svg = useRef("svg");
 	let [dragging, setDragging] = useState(false);
 	let [svgTransformX, setSvgTransformX] = useState(0);
 	let [svgTransformY, setSvgTransformY] = useState(0);
+	function onWheel( e) {
+		if (e.target.className.baseVal !== "unzoomable"){
+			setZoom(zoom+ e.deltaY)
+		}
+	}
 	function onMouseDown (e) {
-		if (e.button===0){setDragging(true)}
+		
+		if (e.button===0){
+			if (e.target === svg.current) {
+				setCurrentTopic(null);
+			}
+			setDragging(true)}
+			
 	}
 
 	function onMouseMove(e) {
@@ -51,16 +61,36 @@ function Tree({
 			var cluster = d3.cluster().size([360, radius]);
 			setNodes(cluster(nodes_hierarchy));
 		} 
-	}, [data])
+	}, [data, radius])
+	useEffect(() => {
+		// get the coordinates within the screen
+		function getScreenCoords(element) {
+			var x = +element.getAttribute(x);
+			var y = +element.getAttribute(y);
+			var ctm = element.getCTM();
+			var xn = ctm.e + x*ctm.a + y*ctm.c;
+			var yn = ctm.f + x*ctm.b + y*ctm.d;
+			return { x: xn, y: yn };
+		}
+		var infobox =  document.getElementById("infobox-group");
+		if (infobox) {
+			var coords = getScreenCoords(infobox);
+			var svgCoords = getScreenCoords(svg.current)
+			//get the coordinates within the svg
+			setSvgTransformX(-coords.x+svgCoords.x);
+			setSvgTransformY(-coords.y+svgCoords.y);
+		}
+	}, [currentTopic])
 	return (
 		<div id="tree-container" >
 			<svg 
-			viewBox={(-svgTransformX-radius) + " " + (-svgTransformY-radius) + " " + radius*2 + " " + radius*2}
+			viewBox={(-svgTransformX-zoom) + " " + (-svgTransformY-zoom) + " " + zoom*2 + " " + zoom*2}
 			ref={svg}
 			onMouseLeave={onMouseLeave} 
 			onMouseMove={onMouseMove} 
 			onMouseDown={onMouseDown} 
 			onMouseUp={onMouseUp}
+			onWheel = {onWheel}
 			>
 			     <g>
 				{ 
