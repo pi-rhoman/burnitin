@@ -22,74 +22,29 @@ svg {
 	height: 100%;
 }
 
-#select-option{
-	background:white;
+[contenteditable=true]:not(:focus):empty::after{
+  content: attr(placeholder);
+}
+
+
+[contenteditable=true]{
+  margin:0;
+  color:black;
+  font-size: 3em;
+  text-align: center;
+  width:100%;
+}
+
+#name-container{
+	display:flex;
+	align-items:center;
+	height:100%;
+}
+
+#buttons-container button{
+	font-size: 3em;
+	background-color: #FFF;
 	border: 1px solid black;
-	border-radius: 3px;
-}
-
-#select-option>input{
-	appearance: none;
-	-webkit-appearance: none;
 	outline: none;
-	border: none;
-	background: lightgrey;
-	text-align: center;
-	font-size: 1.5em;
-}
-
-#attribute-input {
-	position: relative;
-	display :flex;
-	flex-direction: row;
-	align-items: stretch;
-	font-size: 2em;
-}
-
-#attribute-input input {
-	font-size: inherit;
-	padding: 0;
-	margin: 0;
-	border: none;
-	flex-grow: 1;
-	min-width: 0;
-	min-height: 0;
-	align-self: stretch;
-	text-align:center;
-}
-
-#attribute-input input[type=number]::-webkit-outer-spin-button,
-#attribute-input input[type=number]::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-}
-
-#attribute-input button {
-	flex-grow:1;
-	background: white;
-	margin: 0;
-	padding: 0;
-	border: none;
-	outline: none;
-	font-size: inherit;
-	align-self: stretch;
-}
-
-#attribute-setter p{
-	width: auto;
-	background: white;
-	margin:0;
-	text-align: center;
-}
-
-#select-option>button {
-	background: lightgrey;
-	margin-left: 2px;
-	margin-right: 2px;
-	border:none;
-	padding: 2px;
-	border-radius: 3px;
-	font-size: inherit;
-	font: black;
-	outline: none;
+	width:100%;
 }

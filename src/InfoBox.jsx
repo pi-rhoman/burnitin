@@ -1,25 +1,18 @@
 import { useRef, useEffect } from "react"
 import { invoke } from "@tauri-apps/api/core";
 function InfoBox({
+
 	topic,
 	setSubject,
-	setCurrentTopic	
+	setCurrentTopic,
 
 }){
 
 	const nameInput = useRef("nameInput")
-
-	useEffect(() => {
-		console.log
-		nameInput.current.value = topic.data.name
-	}, [topic])
-		
-		
-	async function addSubtopic(parentTopicId) {
-		let [subject, id] = await invoke("add_subtopic", {id: parentTopicId, difficulty:0, understanding:0, name:"new topic"});
-		console.log("hello");
-		setCurrentTopic(id);
+	async function addSubtopic() {
+		let [subject, id] = await invoke("add_subtopic", {id: topic.data.id, difficulty:0, understanding:0, name:"new topic"});
 		setSubject(subject);
+		setCurrentTopic(id);
 	}
 	async function deleteTopic() {
 		setSubject(await invoke("remove_subtopic", {id:topic.data.id}))
@@ -43,134 +36,102 @@ function InfoBox({
 		setSubject(await invoke("set_difficulty", {id: topic.data.id, difficulty:newDifficulty}));
 	}
 	async function setName(e) {
-		setSubject(await invoke("set_name", {id: topic.data.id, name:e.target.value}));
+		setSubject(await invoke("set_name", {id: topic.data.id, name:e.target.textContent}));
 	}
 	return (
-		<g 	
-			id="infobox-group"
+		<g  
 			x={0} 
 			y={-topic.y} 
-			transform={"rotate(" + topic.x + ", 0, 0) translate(" + 0 + "," + -topic.y +") "}> 
+			transform={"rotate(" + topic.x + ", 0, 0) translate(" + 0 + "," + -topic.y +") "}
+		> 
 
+			<g 
+				transform={"rotate(" + -topic.x + ", 0, 0)"}
+		>
 		// background	
-			<rect
-				x={"-10em"}
-				y={"-15em"}
-				width={"20em"}
-				height={"30em"}
-				fill="white"
-				stroke="black"
-				transform={"rotate(" + -topic.x + ", 0, 0)"} 
-			/>
-		// input for the name
-			<foreignObject
-				transform={"rotate(" + -topic.x + ", 0, 0)"} 
-				fontSize={"2em"}
-				x="-5em" 
-				y="-7.5em" 
-				width="100%" 
-				height="100%"
-			>
-				<input 
-					ref={nameInput}
-					style={{fontSize:"2em", 
-							width:"5em",
-							outline:"none",
-							border:"none",
-							background:"transparent",
-							textAlign:"center"
-					}}
-					type="text" 
-					defaultValue={topic.data.name}
-					onChange={setName}/>
-			</foreignObject>
-		// label for the understanding
-			<text
-				x={"1em"} 
-				dy={"-4.5em"}
-				fontSize={"2em"} 
-				transform={"rotate(" + -topic.x + ", 0, 0)"} 
-				style={{WebkitUserSelect:"none",
-					textAnchor:"middle"}}
-			>
-				understanding </text>
-		// text of the understanding number
-			<text
-				x={"-.5em"} 
-				dy={"-1em"}
-				fontSize={"5em"} 
-				className={"unzoomable"}
-				transform={"rotate(" + -topic.x + ", 0, 0)"} 
-				style={{WebkitUserSelect:"none",
-					textAnchor:"middle"}}
-				onWheel={setUnderstanding}
-			>
-				{topic.data.understanding} </text>
-		// text of the difficulty number
-			<text
-				x={".5em"} 
-				fontSize={"5em"} 
-				transform={"rotate(" + -topic.x + ", 0, 0)"} 
-				className={"unzoomable"}
-				style={{WebkitUserSelect:"none",
-					textAnchor:"middle"}}
-				onWheel={setDifficulty}
-			>
-				{topic.data.difficulty} </text>
-		// label for the difficulty
-			<text
-				x={".5em"} 
-				dy={"1em"}
-				fontSize={"2em"} 
-				transform={"rotate(" + -topic.x + ", 0, 0)"} 
-				style={{WebkitUserSelect:"none",
-					textAnchor:"middle"}}
-			>
-				difficulty</text>
-		// add subtopic button
-			<foreignObject
-				transform={"rotate(" + -topic.x + ", 0, 0)"} 
-				fontSize={"2em"}
-				x="-5em" 
-				y="4em" 
-				width="100%" 
-				height="100%"
-			>
-				<button
-					onClick={() =>addSubtopic(topic.data.id)}
-					style={{fontSize:"1em", 
-								width:"10em",
-								outline:"none",
-								border:"1px solid black",
-								background:"transparent",
-								textAlign:"center"
-						}}
+				<rect
+					y="-20em"
+					x="-10em"
+					width="20em"
+					height="30em"
+					fill="white"
+					stroke="black"
+					strokeWidth="1px"
+				/>
+			// input for the name
+				<foreignObject
+					x="-10em" 
+					y="-20em" 
+					width="20em"
+					height="10em"
 				>
-					Add Subtopic
-				</button>
-			</foreignObject>
-		// delete button
-			<foreignObject
-				transform={"rotate(" + -topic.x + ", 0, 0)"} 
-				fontSize={"2em"}
-				x="-5em" 
-				y="6em" 
-				width="100%" 
-				height="100%"
-			>
-				<button
-					onClick={() => deleteTopic()}
-					style={{fontSize:"1em", 
-								width:"10em",
-								outline:"none",
-								border:"1px solid black",
-								background:"transparent",
-								textAlign:"center"
-						}}
+					<div
+						id="name-container"
+					>
+						<p
+							contentEditable="true"
+							placeholder={topic.data.name}
+							onInput={setName}
+						></p>
+					</div>
+				</foreignObject>
+			// label for the understanding
+				<text
+					x={"1em"} 
+					dy={"-4.5em"}
+					fontSize={"2em"} 
+					style={{WebkitUserSelect:"none",
+						textAnchor:"middle"}}
 				>
-					Delete	
-				</button>
-			</foreignObject>
+					understanding </text>
+			// text of the understanding number
+				<text
+					x={"-.5em"} 
+					dy={"-1em"}
+					fontSize={"5em"} 
+					className={"unzoomable"}
+					style={{WebkitUserSelect:"none",
+						textAnchor:"middle"}}
+					onWheel={setUnderstanding}
+				>
+					{topic.data.understanding} </text>
+			// text of the difficulty number
+				<text
+					x={".5em"} 
+					fontSize={"5em"} 
+					className={"unzoomable"}
+					style={{WebkitUserSelect:"none",
+						textAnchor:"middle"}}
+					onWheel={setDifficulty}
+				>
+					{topic.data.difficulty} </text>
+			// label for the difficulty
+				<text
+					x={".5em"} 
+					dy={"1em"}
+					fontSize={"2em"} 
+					style={{WebkitUserSelect:"none",
+						textAnchor:"middle"}}
+				>
+					difficulty</text>
+				<foreignObject
+					x="-10em" 
+					y="3em" 
+					width="20em"
+					height="10em"
+				>
+					<div
+						id="buttons-container"
+					>
+						<button
+							onClick={addSubtopic}
+						> Add Subtopic</button>
+						<button
+							onClick={deleteTopic}
+						>Delete</button>
+					</div>
+				</foreignObject>
+			</g>
 		</g>
 	)
 }

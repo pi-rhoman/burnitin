@@ -3,8 +3,9 @@ function UnselectedNode ({
 	topic,
 	select
 }) {
-	function getRadius(d){
-		return d.data.difficulty + 10;
+	function getRadius(topic){
+		// return the radius of a node given a topic 
+		return topic.data.difficulty + 10;
 	}
 
 	function getColour(d) {
@@ -25,11 +26,12 @@ function UnselectedNode ({
 			/>
 			<text 
 				x={0} 
-				fontSize={getRadius(topic)} 
-				dy={-getRadius(topic)} 
+				y={0} 
 				transform={"rotate(" + -topic.x + ", 0, 0)"} 
 				style={{WebkitUserSelect:"none",
-					textAnchor:"middle"}}
+					textAnchor:"middle",
+					dominantBaseline:"middle"}}
+				onClick={select}
 			>
 				{topic.data.name}
 			</text>
