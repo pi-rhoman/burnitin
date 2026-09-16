@@ -9,6 +9,7 @@ use std::fs::OpenOptions;
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Subject {
     pub root: Option<Topic>,
+    mutations: Vec<Topic>, 
     next_id: i32,
 }
 
@@ -17,6 +18,7 @@ impl Default for Subject {
 
         Self {
             root:None,
+            mutations:[].to_vec(),
             next_id:0
         }
     }

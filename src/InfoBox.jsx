@@ -8,7 +8,6 @@ function InfoBox({
 
 }){
 
-	const nameInput = useRef("nameInput")
 	async function addSubtopic() {
 		let [subject, id] = await invoke("add_subtopic", {id: topic.data.id, difficulty:0, understanding:0, name:"new topic"});
 		setSubject(subject);
