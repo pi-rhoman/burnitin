@@ -4,7 +4,6 @@ import * as d3 from "d3";
 import Node from "./Node"
 function Tree({
   data,
-  setSubject,
   currentTopic,
   setCurrentTopic,
   radius=400,
@@ -57,6 +56,7 @@ function Tree({
 					return d.subtopics;
 				}
 			);
+
 			var cluster = d3.cluster().size([360, radius]);
 			setNodes(cluster(nodes_hierarchy));
 		} 
@@ -87,10 +87,10 @@ function Tree({
 						if (topic.data.id !== currentTopic) {
 							return <Node 
 								key={index} 
-								topic={topic} 
-								setSubject={setSubject}
-								setCurrentTopic={setCurrentTopic} 
-								selected={topic.data.id === currentTopic}/>
+								topic={topic}  
+								selected={topic.data.id === currentTopic}
+								setCurrentTopic={setCurrentTopic}
+								/>
 						}
 					})
 				}
@@ -100,9 +100,8 @@ function Tree({
 							return <Node 
 								key={index} 
 								topic={topic} 
-								setSubject={setSubject}
-								setCurrentTopic={setCurrentTopic} 
-								selected={topic.data.id === currentTopic}/>
+								selected={topic.data.id === currentTopic}
+								/>
 						}
 					})
 				}

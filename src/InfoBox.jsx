@@ -1,20 +1,14 @@
 import { useRef, useEffect } from "react"
 import { invoke } from "@tauri-apps/api/core";
 function InfoBox({
-
-	topic,
-	setSubject,
-	setCurrentTopic,
-
+	topic
 }){
 
 	async function addSubtopic() {
-		let [subject, id] = await invoke("add_subtopic", {id: topic.data.id, difficulty:0, understanding:0, name:"new topic"});
-		setSubject(subject);
-		setCurrentTopic(id);
+		await invoke("add_subtopic", {id: topic.data.id, difficulty:0, understanding:0, name:"new topic"});
 	}
 	async function deleteTopic() {
-		setSubject(await invoke("remove_subtopic", {id:topic.data.id}))
+		await invoke("remove_subtopic", {id:topic.data.id})
 	}
 	async function setUnderstanding (e){
 		let newUnderstanding = topic.data.understanding - e.deltaY/Math.abs(e.deltaY);
@@ -23,16 +17,16 @@ function InfoBox({
 		} else if (newUnderstanding > 99) {
 			newUnderstanding = 99;
 		}
-		setSubject(await invoke("set_understanding", {id: topic.data.id, understanding:newUnderstanding}));
+		await invoke("set_understanding", {id: topic.data.id, understanding:newUnderstanding});
 	}
 	async function setDifficulty(e){
-		let newDifficulty= topic.data.difficulty-  e.deltaY/Math.abs(e.deltaY);
+		let newDifficulty = topic.data.difficulty - e.deltaY/Math.abs(e.deltaY);
 		if (newDifficulty< 0 ) {
 			newDifficulty= 0;
 		} else if (newDifficulty> 99) {
 			newDifficulty= 99;
 		}
-		setSubject(await invoke("set_difficulty", {id: topic.data.id, difficulty:newDifficulty}));
+		await invoke("set_difficulty", {id: topic.data.id, difficulty:newDifficulty});
 	}
 	async function setName(e) {
 		setSubject(await invoke("set_name", {id: topic.data.id, name:e.target.textContent}));

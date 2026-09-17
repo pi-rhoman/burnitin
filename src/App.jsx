@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import Tree from "./Tree";
 import "./App.css"
 function App() {
@@ -10,14 +11,23 @@ function App() {
 	}
 
 	async function load() {
-		setSubject(await invoke("load"));
+		await invoke("load");
 	}
 
 	async function createSubject() {
-		setSubject(await invoke("create_subject", {difficulty:0, understanding:0, name:""}));
+		await invoke("create_subject", {difficulty:0, understanding:0, name:""});
 		setCurrentTopic(0)
 	}
 	
+	useEffect(() => {
+		const subjectCreated = listen("subject-created", (event) => {setSubject(event.payload)})
+		const subjectChanged = listen("subject-changed", (event) => {setSubject(event.payload)})
+		
+		return () => {
+			subjectCreated.then((fn) => fn())
+			subjectChanged.then((fn) => fn())
+		}
+	})
 
 	return (
 <div id="app">
@@ -28,7 +38,6 @@ function App() {
 	</div>
 	<Tree 
 		data={subject} 
-		setSubject={setSubject}
 		currentTopic={currentTopic}
 		setCurrentTopic={setCurrentTopic}
 		/>
