@@ -1,6 +1,5 @@
 import {useEffect, useState} from "react";
 import { listen } from "@tauri-apps/api/event";
-import * as d3 from "d3";
 import UnselectedNode from "./UnselectedNode";
 import InfoBox from "./InfoBox";
 function Node ({
@@ -22,7 +21,6 @@ function Node ({
 	useEffect(() => {
 
 		const attributeSet = listen("attribute-set", (event) => {
-			console.log("attribute set")
 			if(modifiedTopic.data.id == event.payload.id){
 				setModifiedTopic({...modifiedTopic, data:event.payload})
 			}
@@ -35,6 +33,7 @@ function Node ({
 	})
 
 	useEffect(() => {
+		// reset the topic when the parent changes such as when a new topic is added
 		setModifiedTopic(topic)
 	}, [topic])
 

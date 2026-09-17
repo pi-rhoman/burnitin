@@ -84,25 +84,13 @@ function Tree({
 				}
 				{ 
 					nodes?.descendants().map((topic, index) => {
-						if (topic.data.id !== currentTopic) {
-							return <Node 
-								key={index} 
-								topic={topic}  
-								selected={topic.data.id === currentTopic}
-								setCurrentTopic={setCurrentTopic}
-								/>
-						}
-					})
-				}
-				{ 
-					nodes?.descendants().map((topic, index) => {
-						if (topic.data.id === currentTopic) {
-							return <Node 
-								key={index} 
-								topic={topic} 
-								selected={topic.data.id === currentTopic}
-								/>
-						}
+						return <Node 
+							key={index} 
+							topic={topic}  
+							selected={topic.data.id === currentTopic}
+							setCurrentTopic={setCurrentTopic}
+							/>
+
 					})
 				}
 				<g>
