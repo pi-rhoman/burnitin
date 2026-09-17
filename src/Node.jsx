@@ -8,12 +8,13 @@ function Node ({
 	selected,
 	setCurrentTopic
 }) {
+	const [modifiedTopic, setModifiedTopic] = useState(topic)
 	function getNode() {
 		switch (selected) {
 			case false:
-				return <UnselectedNode topic={topic} select={() => setCurrentTopic(topic.data.id)}/>
+				return <UnselectedNode topic={modifiedTopic} select={() => setCurrentTopic(modifiedTopic.data.id)}/>
 		default:
-				return <InfoBox topic={topic}/>;
+				return <InfoBox topic={modifiedTopic}/>;
 		}
 
 	}
@@ -22,8 +23,8 @@ function Node ({
 
 		const attributeSet = listen("attribute-set", (event) => {
 			console.log("attribute set")
-			if(topic.data.id == event.payload.id){
-				topic = {...topic, data:event.payload}
+			if(modifiedTopic.data.id == event.payload.id){
+				setModifiedTopic({...modifiedTopic, data:event.payload})
 			}
 		})
 
@@ -32,6 +33,10 @@ function Node ({
 			attributeSet.then((fn) => fn())
 		}
 	})
+
+	useEffect(() => {
+		setModifiedTopic(topic)
+	}, [topic])
 
 	return (
 		getNode()
