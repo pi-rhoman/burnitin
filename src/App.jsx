@@ -17,7 +17,7 @@ function App() {
 	}
 
 	async function createSubject() {
-		await invoke("create_subject", {difficulty:0, understanding:0, name:""});
+		await invoke("create_subject");
 		setCurrentTopic(0)
 	}
 	

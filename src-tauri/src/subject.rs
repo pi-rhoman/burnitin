@@ -1,4 +1,5 @@
 
+use petgraph::Direction::{Incoming, Outgoing};
 use petgraph::stable_graph::{StableGraph};
 use petgraph::{Directed};
 use petgraph::graph::NodeIndex;
@@ -92,29 +93,89 @@ impl Subject {
     pub fn add_topic(&mut self, topic: Topic, parent: NodeIndex) {
         let subtopic_index = self.topics.add_node(topic);
         self.topics.add_edge(parent, subtopic_index, ());
+        self.update_attributes(parent);
     }
 
     pub fn remove_topic(&mut self, topic: NodeIndex) -> Result<Topic, SubjectError>{
         if topic == self.root_index {
             return Err(ActionNotPermitted("remove root node".to_string()));
         }
+        let parent = self.topics.neighbors_directed(topic, Incoming).next().unwrap();
+        let removed_topic = self._remove_topic(topic);
+        self.update_attributes(parent);
+        removed_topic
+    }
+
+    fn _remove_topic(&mut self, topic: NodeIndex) -> Result<Topic, SubjectError>{
         // remove all the child topics
-        let children: Vec<NodeIndex> = self.topics.neighbors_directed(topic, petgraph::Direction::Outgoing).collect();
+        let children: Vec<NodeIndex> = self.topics.neighbors_directed(topic, Outgoing).collect();
         for child_index in children {
-            self.remove_topic(child_index).unwrap();
-            println!("{:?}", child_index);
+            self._remove_topic(child_index).unwrap();
         }
         return self.topics.remove_node(topic).ok_or(NoNodeFound(topic.index()))
     }
 
-    pub fn set_difficulty(&mut self, topic_index: NodeIndex, difficulty: usize) {
-        let topic = self.topics.node_weight_mut(topic_index).unwrap();
-        topic.difficulty = difficulty
+    fn update_attributes(&mut self, topic_index: NodeIndex) {
+        let children = self.topics.neighbors_directed(topic_index, Outgoing);
+        let count_children = children.clone().collect::<Vec<NodeIndex>>().len();
+        // set difficulty to average of childrens difficulty
+        let sum_difficulties = children
+            .clone()
+            .map(|c| self.topics.node_weight(c).unwrap().difficulty)
+            .sum::<usize>();
+        let mut avg_difficulty = 1;
+        if count_children != 0 {
+            avg_difficulty = sum_difficulties / count_children;
+        }
+        // set understanding based on formula with more difficult topics contibuting more to the understanding of their parent
+        let sum_understandings= children
+            .clone()
+            .map(|c| self.topics.node_weight(c).unwrap().understanding * self.topics.node_weight(c).unwrap().difficulty)
+            .sum::<usize>();
+        let mut avg_understanding = 1;
+        if sum_difficulties != 0 {
+            avg_understanding = sum_understandings / sum_difficulties
+        }
+
+        self._set_difficulty(topic_index, avg_difficulty);
+        self._set_understanding(topic_index, avg_understanding);
     }
 
-    pub fn set_understanding(&mut self, topic_index: NodeIndex, understanding: usize) {
+    pub fn set_difficulty(&mut self, topic_index: NodeIndex, difficulty: usize) -> Result<(), SubjectError> {
+        if self.topics.neighbors_directed(topic_index, Outgoing).count() == 0 {
+            self._set_difficulty(topic_index, difficulty);
+            Ok(())
+        } else {
+            return Err(SubjectError::ActionNotPermitted("set difficulty of an inner node".to_string()))
+        }
+
+    }
+
+    pub fn _set_difficulty(&mut self, topic_index: NodeIndex, difficulty: usize) {
         let topic = self.topics.node_weight_mut(topic_index).unwrap();
-        topic.understanding= understanding 
+        topic.difficulty = difficulty;
+        let parent = self.topics.neighbors_directed(topic_index, Incoming).next();
+        if parent.is_some() {
+            self.update_attributes(parent.unwrap());
+        }
+    }
+
+    pub fn set_understanding(&mut self, topic_index: NodeIndex, understanding: usize) -> Result<(), SubjectError> {
+        if self.topics.neighbors_directed(topic_index, Outgoing).count() == 0 {
+            self._set_understanding(topic_index, understanding);
+            Ok(())
+        } else {
+            return Err(SubjectError::ActionNotPermitted("set understanding of an inner node".to_string()))
+        }
+
+    }
+    pub fn _set_understanding(&mut self, topic_index: NodeIndex, understanding: usize) {
+        let topic = self.topics.node_weight_mut(topic_index).unwrap();
+        topic.understanding= understanding;
+        let parent = self.topics.neighbors_directed(topic_index, Incoming).next();
+        if parent.is_some() {
+            self.update_attributes(parent.unwrap());
+        }
     }
 
     pub fn set_name(&mut self, topic_index: NodeIndex, name: String) {

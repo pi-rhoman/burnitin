@@ -7,15 +7,15 @@ function InfoBox({
 	const { subject } = useContext(SubjectContext)
 
 	async function addSubtopic() {
-		await invoke("add_subtopic", {subjectId: subject.id, id: topic.data.id, difficulty:0, understanding:0, name:"new topic"});
+		await invoke("add_subtopic", {subjectId: subject.id, id: topic.data.id, difficulty:50, understanding:1, name:"new topic"});
 	}
 	async function deleteTopic() {
 		await invoke("remove_subtopic", {subjectId: subject.id, id:topic.data.id})
 	}
 	async function setUnderstanding (e){
 		let newUnderstanding = topic.data.understanding - e.deltaY/Math.abs(e.deltaY);
-		if (newUnderstanding < 0 ) {
-			newUnderstanding = 0;
+		if (newUnderstanding < 1 ) {
+			newUnderstanding = 1;
 		} else if (newUnderstanding > 99) {
 			newUnderstanding = 99;
 		}
@@ -23,8 +23,8 @@ function InfoBox({
 	}
 	async function setDifficulty(e){
 		let newDifficulty = topic.data.difficulty - e.deltaY/Math.abs(e.deltaY);
-		if (newDifficulty< 0 ) {
-			newDifficulty= 0;
+		if (newDifficulty< 1 ) {
+			newDifficulty= 1;
 		} else if (newDifficulty> 99) {
 			newDifficulty= 99;
 		}
