@@ -1,24 +1,23 @@
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 mod subject;
-use crate::subject::Subject;
-use crate::subject::topic::Topic;
-use serde::{Serialize};
-use std::sync::Mutex;
+mod topic;
+use crate::subject::{Subjects, SubjectError};
+use crate::topic::{Topic};
+use std::sync::{Mutex};
+use petgraph::graph::{NodeIndex};
 use tauri::{State, AppHandle, Emitter};
 use std::io;
-
-
 
 #[derive(Debug, thiserror::Error)]
 enum Error {
       #[error(transparent)]
       Io(#[from] io::Error),
-      #[error(transparent)]
-      SubjectError(#[from] subject::SubjectError),
-      #[error(transparent)]
-      TopicError(#[from] subject::topic::TopicError),
       #[error("the mutex was poisoned")]
       PoisonError(String),
+      #[error("tauri error")]
+      TauriError(String),
+      #[error("{0}")]
+      SubjectError(String)
 }
 
 // we must manually implement serde::Serialize
@@ -36,124 +35,90 @@ impl<T> From<std::sync::PoisonError<T>> for Error {
         Error::PoisonError(err.to_string())
     }
 }
-
-#[derive(Serialize)]
-pub(crate) struct SubjectState {
-    subject: Subject
+impl From<tauri::Error> for Error {
+    fn from(err: tauri::Error) -> Self {
+        Error::TauriError(err.to_string())
+    }
+}
+impl From<SubjectError> for Error {
+    fn from(err: SubjectError) -> Self {
+        Error::SubjectError(err.to_string())
+    }
+}pub(crate) struct SubjectState {
+    subjects: Subjects
 }
 
 impl Default for SubjectState {
     fn default() -> Self {
-
         Self {
-            subject: Subject::default()
+            subjects: Subjects::new()
         }
     }
 }
 
 #[tauri::command]
-fn create_subject(app: AppHandle, difficulty: i32, understanding: i32, name: String, state: State<'_, Mutex<SubjectState>>) -> Result<(), Error>{
-    let mut state = state.lock()?;
-    let mut subject = Subject::new();
-    let id = subject.next_id();
-    subject.root = Some(Topic::new(
-        id,
-        difficulty,
-        understanding,
-        name));
-    state.subject = subject.clone();
-    app.emit("subject-created", &subject).unwrap();
+fn create_subject(app: AppHandle, state: State<'_, Mutex<SubjectState>>) -> Result<(), Error>{
+    // create a new subject with a root topic and add it to subject state
+    // then emit an event to notify the frontend of the change
+    let subjects = &mut state.lock().unwrap().subjects;
+    let new_subject = &*subjects.new_subject();
+
+    app.emit("subject-changed", new_subject)?;
     Ok(())
 }
 
 
 #[tauri::command]
-fn set_difficulty(app: AppHandle, state: State<'_, Mutex<SubjectState>>, id: i32, difficulty: i32) -> Result<() ,Error>{
-    let mut state = state.lock()?;
-    let next_id = state.subject.next_id();
-    //todo: remove this unwrap and replace with root topic is none
-    let root = state.subject.root.as_mut().unwrap();
-    let topic = root.get_subtopic(id).unwrap();
-    topic.set_difficulty(difficulty);
-    app.emit("attribute-set", &topic);
+fn set_difficulty(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize, difficulty: usize) -> Result<() ,Error>{
+    let subjects = &mut state.lock().unwrap().subjects;
+    let subject = subjects.get_subject(subject_id);
+    subject.set_difficulty(NodeIndex::new(id), difficulty);
+    app.emit("subject-changed", subject.clone())?;
     Ok(())
 }
 
 #[tauri::command]
-fn set_understanding(app: AppHandle, state: State<'_, Mutex<SubjectState>>, id: i32, understanding: i32) -> Result<(),Error>{
-    let mut state = state.lock()?;
-    let next_id = state.subject.next_id();
-    //todo: remove this unwrap and replace with root topic is none
-    let root = state.subject.root.as_mut().unwrap();
-    let topic = root.get_subtopic(id).unwrap();
-    topic.set_understanding(understanding);
-    app.emit("attribute-set", &topic);
+fn set_understanding(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize, understanding: usize) -> Result<() ,Error>{
+    let subjects = &mut state.lock().unwrap().subjects;
+    let subject = subjects.get_subject(subject_id);
+    subject.set_understanding(NodeIndex::new(id), understanding);
+    app.emit("subject-changed", subject.clone())?;
     Ok(())
 }
 
 #[tauri::command]
-fn set_name(app: AppHandle, state: State<'_, Mutex<SubjectState>>, id: i32, name: String) -> Result<(),Error>{
-    let mut state = state.lock()?;
-    let next_id = state.subject.next_id();
-    //todo: remove this unwrap and replace with root topic is none
-    let root = state.subject.root.as_mut().unwrap();
-    let topic = root.get_subtopic(id).unwrap();
-    topic.set_name(name);
-    app.emit("attribute-set", &topic);
-    Ok(())
-}
-#[tauri::command]
-fn add_subtopic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, id: i32, difficulty: i32, understanding: i32, name: String) -> Result<(),Error>{
-    let mut state = state.lock()?;
-    let next_id = state.subject.next_id();
-    //todo: remove this unwrap and replace with an error saying root topic is none
-    let root = state.subject.root.as_mut().unwrap();
-    let topic = root.get_subtopic(id).unwrap();
-    topic.add_subtopic(Topic::new(
-            next_id,
-            difficulty,
-            understanding,
-            name));
-    app.emit("subject-changed", &state.subject);
+fn set_name(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize, name: String) -> Result<() ,Error>{
+    let subjects = &mut state.lock().unwrap().subjects;
+    let subject = subjects.get_subject(subject_id);
+    subject.set_name(NodeIndex::new(id), name);
+    app.emit("subject-changed", subject.clone())?;
     Ok(())
 }
 
 #[tauri::command]
-fn save(state: State<'_, Mutex<SubjectState>>) -> Result<(), Error>{
-    let state = state.lock()?;
-    
-    state.subject.save()?;
+fn add_subtopic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize, difficulty: usize, understanding: usize, name: String) -> Result<(), Error>{
+    let subjects = &mut state.lock().unwrap().subjects;
+    let subject = subjects.get_subject(subject_id);
+    subject.add_topic(
+        Topic {
+            difficulty: difficulty,
+            understanding: understanding,
+            name: name.clone()
+        },
+        NodeIndex::new(id)
+    );
+
+    app.emit("subject-changed", subject.clone())?;
     Ok(())
+
 }
 
 #[tauri::command]
-fn load(app: AppHandle, state: State<'_, Mutex<SubjectState>>) -> Result<(), Error>{
-    let mut state = state.lock()?;
-    
-    state.subject = Subject::load()?;
-    app.emit("subject-changed", &state.subject);
-    Ok(())
-}
-
-#[tauri::command]
-fn get_parent(state: State<'_, Mutex<SubjectState>>, id: i32) -> Result<Option<Topic>,Error>{
-    let mut state = state.lock()?;
-    let root = state.subject.root.as_mut().unwrap();
-    let mut binding = root.clone();
-    let topic = binding.get_subtopic(id).unwrap();
-    let parent = Topic::get_parent(root, id);
-    Ok(parent.cloned())
-}
-
-#[tauri::command]
-fn remove_subtopic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, id: i32) -> Result<(),Error>{
-    let mut state = state.lock()?;
-    let root = state.subject.root.as_mut().unwrap();
-    match Topic::get_parent(root, id){
-        None => state.subject.root = None,
-        Some(parent) => parent.remove_subtopic(id)?
-    }
-    app.emit("subject-changed", &state.subject);
+fn remove_subtopic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize) -> Result<(),Error>{
+    let subjects = &mut state.lock().unwrap().subjects;
+    let subject = subjects.get_subject(subject_id);
+    subject.remove_topic(NodeIndex::new(id))?;
+    app.emit("subject-changed", subject.clone())?;
     Ok(())
 }
 pub fn run() {
@@ -162,14 +127,11 @@ pub fn run() {
         .manage(Mutex::new(SubjectState::default()))
         .invoke_handler(tauri::generate_handler![
             create_subject,
-            save,
-            load,
             add_subtopic,
             remove_subtopic,
             set_difficulty,
             set_understanding,
-            set_name,
-            get_parent
+            set_name
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

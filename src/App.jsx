@@ -1,8 +1,10 @@
-import { useState, useEffect, useRef } from "react";
+import { createContext, useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import Tree from "./Tree";
 import "./App.css"
+export const SubjectContext = createContext(null)
+
 function App() {
 	const [subject, setSubject] = useState(null);
 	const [currentTopic, setCurrentTopic] = useState(null);
@@ -20,11 +22,9 @@ function App() {
 	}
 	
 	useEffect(() => {
-		const subjectCreated = listen("subject-created", (event) => {setSubject(event.payload)})
 		const subjectChanged = listen("subject-changed", (event) => {setSubject(event.payload)})
 		
 		return () => {
-			subjectCreated.then((fn) => fn())
 			subjectChanged.then((fn) => fn())
 		}
 	})
@@ -36,11 +36,13 @@ function App() {
 		<button onClick={load}>Load</button>
 		<button onClick={createSubject}>Create Subject</button>
 	</div>
-	<Tree 
-		data={subject} 
-		currentTopic={currentTopic}
-		setCurrentTopic={setCurrentTopic}
-		/>
+	<SubjectContext.Provider value = {{ subject: subject }}>
+		<Tree 
+			data={subject} 
+			currentTopic={currentTopic}
+			setCurrentTopic={setCurrentTopic}
+			/>
+	</SubjectContext.Provider>
 	
 	
 </div>

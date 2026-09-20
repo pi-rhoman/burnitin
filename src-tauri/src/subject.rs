@@ -1,85 +1,171 @@
-pub mod topic;
-use serde::{Serialize, Deserialize};
-use thiserror::Error;
-use crate::subject::topic::Topic;
-use std::io::{Write, Read};
-use std::io;
-use std::path::Path;
-use std::fs::OpenOptions;
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+use petgraph::stable_graph::{StableGraph};
+use petgraph::{Directed};
+use petgraph::graph::NodeIndex;
+use crate::subject::SubjectError::{ActionNotPermitted, NoNodeFound};
+use crate::{topic::Topic};
+use serde::ser::SerializeStruct;
+
+#[derive(Debug, Clone)]
 pub struct Subject {
-    pub root: Option<Topic>,
-    mutations: Vec<Topic>, 
-    next_id: i32,
+    topics: StableGraph<Topic, (), Directed>,
+    root_index: NodeIndex,
+    id: usize
 }
 
-impl Default for Subject {
-    fn default() -> Self {
+pub struct Subjects {
+    subjects: Vec<Subject>
+}
 
+#[derive(serde::Serialize)]
+struct SubjectDTO {
+    root: TopicDTO,
+    id: usize
+}
+
+impl SubjectDTO {
+    fn from(subject: Subject) -> SubjectDTO{
+        // get the root node
+        let topics = subject.topics;
+        SubjectDTO {
+            root: TopicDTO::from(subject.root_index, &topics),
+            id: subject.id
+        }
+
+    }
+}
+
+#[derive(serde::Serialize)]
+struct TopicDTO {
+    id: usize,
+    difficulty: usize,
+    understanding: usize,
+    name: String,
+    subtopics: Vec<TopicDTO>
+}
+
+impl TopicDTO {
+    fn from(topic_index: NodeIndex, topics: &StableGraph<Topic, ()>) -> TopicDTO{
+            let topic = topics.node_weight(topic_index).unwrap();
+            let mut topic_dto = TopicDTO {
+                difficulty: topic.difficulty,
+                understanding: topic.understanding,
+                name: topic.name.clone(),
+                subtopics: Vec::new(),
+                id: topic_index.index()
+            };
+            for child_index in topics.neighbors_directed(topic_index, petgraph::Direction::Outgoing) {
+                topic_dto.subtopics.push(TopicDTO::from(child_index, topics));
+            }
+            topic_dto
+    }
+}
+
+impl serde::Serialize for Subject{
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+        where
+            S: serde::ser::Serializer,
+        {
+
+            let subject_dto = SubjectDTO::from(self.clone());
+            let mut s = serializer.serialize_struct("subjectdto", 2)?;
+            s.serialize_field("root", &subject_dto.root)?;
+            s.serialize_field("id", &subject_dto.id)?;
+            s.end()
+
+        }
+}
+
+
+impl Subject {
+    fn new(id: usize) -> Subject{
+        let mut new_graph = StableGraph::new();
+        let root = Topic::new();
+        let root_index = new_graph.add_node(root);
+        Subject {
+            topics: new_graph,
+            id: id,
+            root_index: root_index
+        }
+    }
+
+    pub fn add_topic(&mut self, topic: Topic, parent: NodeIndex) {
+        let subtopic_index = self.topics.add_node(topic);
+        self.topics.add_edge(parent, subtopic_index, ());
+    }
+
+    pub fn remove_topic(&mut self, topic: NodeIndex) -> Result<Topic, SubjectError>{
+        if topic == self.root_index {
+            return Err(ActionNotPermitted("remove root node".to_string()));
+        }
+        // remove all the child topics
+        let children: Vec<NodeIndex> = self.topics.neighbors_directed(topic, petgraph::Direction::Outgoing).collect();
+        for child_index in children {
+            self.remove_topic(child_index).unwrap();
+            println!("{:?}", child_index);
+        }
+        return self.topics.remove_node(topic).ok_or(NoNodeFound(topic.index()))
+    }
+
+    pub fn set_difficulty(&mut self, topic_index: NodeIndex, difficulty: usize) {
+        let topic = self.topics.node_weight_mut(topic_index).unwrap();
+        topic.difficulty = difficulty
+    }
+
+    pub fn set_understanding(&mut self, topic_index: NodeIndex, understanding: usize) {
+        let topic = self.topics.node_weight_mut(topic_index).unwrap();
+        topic.understanding= understanding 
+    }
+
+    pub fn set_name(&mut self, topic_index: NodeIndex, name: String) {
+        let topic = self.topics.node_weight_mut(topic_index).unwrap();
+        topic.name = name 
+    }
+}
+
+impl Default for Subjects {
+    fn default() -> Self {
         Self {
-            root:None,
-            mutations:[].to_vec(),
-            next_id:0
+            subjects: Vec::new()
         }
     }
 }
 
-impl Subject {
-    pub fn new() -> Subject{
-        Subject::default()
-        
-    }
-    // load
-    pub fn load() -> Result<Subject, io::Error>{
-        let path = Path::new("res/graph");
-        let mut file = match OpenOptions::new()
-            .read(true)
-            .open(path) {
-                Err(why) => panic!("Error loading file {}", why),
-                Ok(file) => file };
-        let mut s = String::new();
-
-        file.read_to_string(&mut s)?;
-
-        let subject: Subject = serde_json::from_str(&s).unwrap();
-
-        Ok(subject)
-    }
-    //
-    // save
-    pub fn save(&self) -> Result<(),io::Error>{
-        // Save graph data to a file for later use
-        
-        // set the path we want to save to 
-        let path = Path::new("res/graph");
-        // open the file
-        let mut file = match OpenOptions::new()
-            .write(true)
-            .truncate(true)
-            .open(path) {
-                Err(why) => panic!("Error saving file {}", why),
-                Ok(file) => file };
-        // get json from the graph
-        let graph_json = serde_json::to_string(&self).unwrap();
-        // write to the file
-        file.write_all(&graph_json.as_bytes())?; 
-        file.flush()?;
-        Ok(())
+impl Subjects {
+    pub fn new() -> Subjects{
+        Subjects::default()
     }
 
-    pub fn next_id(&mut self) -> i32 {
-        let this_id = self.next_id;
-        self.next_id += 1;
-        this_id
+    pub fn next_id(&self) -> usize{
+        let mut ids = self.subjects
+            .iter()
+            .map(|s| s.id)
+            .clone()
+            .collect::<Vec<usize>>();
+        ids.sort();
+        ids.clone().into_iter().enumerate()
+            .position(|(index, id)| id != index)
+            .map_or(ids.len(), |i| i)
     }
 
+    pub fn new_subject(&mut self) -> &mut Subject{
+        let id = self.next_id();
+        let new_subject = Subject::new(id);
+        self.subjects.push(new_subject);
+        self.get_subject(id)
+    }
+
+    pub fn get_subject(&mut self, id: usize) -> &mut Subject{
+        self.subjects.iter_mut().find(|s| s.id == id).unwrap()
+    }
 }
 
-#[derive(Error, Debug)]
+
+#[derive(Debug, thiserror::Error)]
 pub enum SubjectError {
-    #[error("there is no topic by the name: {0}")]
-    NoTopicFound(String),
-    #[error("The topic {0} already exists in the graph")]
-    DuplicateTopic(String),
+    #[error("action not permitted: {0}")]
+    ActionNotPermitted(String),
+    #[error("no node by id: {0}")]
+    NoNodeFound(usize)
 }
+
