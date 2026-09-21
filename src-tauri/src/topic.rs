@@ -8,7 +8,7 @@ pub struct Topic {
 impl Default for Topic{
     fn default() -> Self {
         Self {
-            difficulty: 1,
+            difficulty: 50,
             understanding: 1,
             name: String::new()
         }

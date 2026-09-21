@@ -8,12 +8,8 @@ export const SubjectContext = createContext(null)
 function App() {
 	const [subject, setSubject] = useState(null);
 	const [currentTopic, setCurrentTopic] = useState(null);
-	async function save() {
-		await invoke("save");
-	}
-
-	async function load() {
-		await invoke("load");
+	async function move_topic() {
+		await invoke("move_topic", {subjectId: subject.id, id: currentTopic, newParent: 2});
 	}
 
 	async function createSubject() {
@@ -32,8 +28,7 @@ function App() {
 	return (
 <div id="app">
 	<div>
-		<button onClick={save}>Save</button>
-		<button onClick={load}>Load</button>
+		<button onClick={move_topic}>Move Topic</button>
 		<button onClick={createSubject}>Create Subject</button>
 	</div>
 	<SubjectContext.Provider value = {{ subject: subject }}>

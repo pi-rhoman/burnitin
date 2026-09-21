@@ -10,7 +10,7 @@ function InfoBox({
 		await invoke("add_subtopic", {subjectId: subject.id, id: topic.data.id, difficulty:50, understanding:1, name:"new topic"});
 	}
 	async function deleteTopic() {
-		await invoke("remove_subtopic", {subjectId: subject.id, id:topic.data.id})
+		await invoke("remove_topic", {subjectId: subject.id, id:topic.data.id})
 	}
 	async function setUnderstanding (e){
 		let newUnderstanding = topic.data.understanding - e.deltaY/Math.abs(e.deltaY);

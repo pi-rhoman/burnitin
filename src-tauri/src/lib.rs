@@ -4,7 +4,7 @@ mod topic;
 use crate::subject::{Subjects, SubjectError};
 use crate::topic::{Topic};
 use std::sync::{Mutex};
-use petgraph::graph::{NodeIndex};
+use petgraph::graph::{Node, NodeIndex};
 use tauri::{State, AppHandle, Emitter};
 use std::io;
 
@@ -72,7 +72,7 @@ fn create_subject(app: AppHandle, state: State<'_, Mutex<SubjectState>>) -> Resu
 fn set_difficulty(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize, difficulty: usize) -> Result<() ,Error>{
     let subjects = &mut state.lock().unwrap().subjects;
     let subject = subjects.get_subject(subject_id);
-    subject.set_difficulty(NodeIndex::new(id), difficulty);
+    subject.set_difficulty(NodeIndex::new(id), difficulty)?;
     app.emit("subject-changed", subject.clone())?;
     Ok(())
 }
@@ -81,7 +81,7 @@ fn set_difficulty(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject
 fn set_understanding(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize, understanding: usize) -> Result<() ,Error>{
     let subjects = &mut state.lock().unwrap().subjects;
     let subject = subjects.get_subject(subject_id);
-    subject.set_understanding(NodeIndex::new(id), understanding);
+    subject.set_understanding(NodeIndex::new(id), understanding)?;
     app.emit("subject-changed", subject.clone())?;
     Ok(())
 }
@@ -114,13 +114,24 @@ fn add_subtopic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_i
 }
 
 #[tauri::command]
-fn remove_subtopic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize) -> Result<(),Error>{
+fn remove_topic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize) -> Result<(),Error>{
     let subjects = &mut state.lock().unwrap().subjects;
     let subject = subjects.get_subject(subject_id);
     subject.remove_topic(NodeIndex::new(id))?;
     app.emit("subject-changed", subject.clone())?;
     Ok(())
 }
+
+
+#[tauri::command]
+fn move_topic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize, new_parent: usize) -> Result<(),Error>{
+    let subjects = &mut state.lock().unwrap().subjects;
+    let subject = subjects.get_subject(subject_id);
+    subject.move_topic(NodeIndex::new(id), NodeIndex::new(new_parent))?;
+    app.emit("subject-changed", subject.clone())?;
+    Ok(())
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -128,7 +139,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             create_subject,
             add_subtopic,
-            remove_subtopic,
+            remove_topic,
+            move_topic,
             set_difficulty,
             set_understanding,
             set_name

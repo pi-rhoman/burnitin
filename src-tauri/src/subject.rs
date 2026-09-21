@@ -1,11 +1,13 @@
 
 use petgraph::Direction::{Incoming, Outgoing};
-use petgraph::stable_graph::{StableGraph};
+use petgraph::stable_graph::{StableGraph, Neighbors};
 use petgraph::{Directed};
-use petgraph::graph::NodeIndex;
+use petgraph::visit::EdgeRef;
+use petgraph::graph::{NodeIndex};
 use crate::subject::SubjectError::{ActionNotPermitted, NoNodeFound};
 use crate::{topic::Topic};
 use serde::ser::SerializeStruct;
+use std::iter::{self, Chain};
 
 #[derive(Debug, Clone)]
 pub struct Subject {
@@ -79,6 +81,7 @@ impl serde::Serialize for Subject{
 
 
 impl Subject {
+
     fn new(id: usize) -> Subject{
         let mut new_graph = StableGraph::new();
         let root = Topic::new();
@@ -88,6 +91,19 @@ impl Subject {
             id: id,
             root_index: root_index
         }
+    }
+
+    fn get_parent(&self, topic: NodeIndex) -> Option<NodeIndex> {
+        self.topics.neighbors_directed(topic, Incoming).next()
+    }
+
+    fn get_children(&self, topic: NodeIndex) -> Neighbors<'_, ()>{
+        self.topics.neighbors_directed(topic, Outgoing)
+    }
+
+    fn get_descendants(&self, topic: NodeIndex) -> Box< dyn Iterator<Item=NodeIndex> + '_>{
+        Box::new(self.get_children(topic)
+            .flat_map(move |c| std::iter::once(c).chain(self.get_descendants(c))))
     }
 
     pub fn add_topic(&mut self, topic: Topic, parent: NodeIndex) {
@@ -100,7 +116,7 @@ impl Subject {
         if topic == self.root_index {
             return Err(ActionNotPermitted("remove root node".to_string()));
         }
-        let parent = self.topics.neighbors_directed(topic, Incoming).next().unwrap();
+        let parent = self.get_parent(topic).unwrap();
         let removed_topic = self._remove_topic(topic);
         self.update_attributes(parent);
         removed_topic
@@ -108,22 +124,37 @@ impl Subject {
 
     fn _remove_topic(&mut self, topic: NodeIndex) -> Result<Topic, SubjectError>{
         // remove all the child topics
-        let children: Vec<NodeIndex> = self.topics.neighbors_directed(topic, Outgoing).collect();
+        let children: Vec<NodeIndex> = self.get_children(topic).collect();
         for child_index in children {
             self._remove_topic(child_index).unwrap();
         }
         return self.topics.remove_node(topic).ok_or(NoNodeFound(topic.index()))
     }
 
+    pub fn move_topic(&mut self, topic: NodeIndex, new_parent: NodeIndex) -> Result<(), SubjectError>{
+        // check if parent is subtopic of node
+        if topic == new_parent {
+            return Err(ActionNotPermitted("move topic to itself".to_string()))
+        } else if self.get_descendants(topic).find(|x| *x == new_parent).is_some(){
+            return Err(ActionNotPermitted("move topic to it's descendant".to_string()))
+        }
+        // we can safely unwrap here because we've already checked new_parent is not a descendant of topic
+        let parent = self.get_parent(topic).unwrap();
+        let parent_edge = self.topics.edges_connecting(parent, topic).next().unwrap();
+        self.topics.remove_edge(parent_edge.id());
+        self.topics.add_edge(new_parent, topic, ());
+        Ok(())
+    }
+
     fn update_attributes(&mut self, topic_index: NodeIndex) {
-        let children = self.topics.neighbors_directed(topic_index, Outgoing);
+        let children = self.get_children(topic_index);
         let count_children = children.clone().collect::<Vec<NodeIndex>>().len();
         // set difficulty to average of childrens difficulty
         let sum_difficulties = children
             .clone()
             .map(|c| self.topics.node_weight(c).unwrap().difficulty)
             .sum::<usize>();
-        let mut avg_difficulty = 1;
+        let mut avg_difficulty = 50;
         if count_children != 0 {
             avg_difficulty = sum_difficulties / count_children;
         }
@@ -142,7 +173,7 @@ impl Subject {
     }
 
     pub fn set_difficulty(&mut self, topic_index: NodeIndex, difficulty: usize) -> Result<(), SubjectError> {
-        if self.topics.neighbors_directed(topic_index, Outgoing).count() == 0 {
+        if self.get_children(topic_index).count() == 0 {
             self._set_difficulty(topic_index, difficulty);
             Ok(())
         } else {
@@ -154,14 +185,14 @@ impl Subject {
     pub fn _set_difficulty(&mut self, topic_index: NodeIndex, difficulty: usize) {
         let topic = self.topics.node_weight_mut(topic_index).unwrap();
         topic.difficulty = difficulty;
-        let parent = self.topics.neighbors_directed(topic_index, Incoming).next();
+        let parent = self.get_parent(topic_index);
         if parent.is_some() {
             self.update_attributes(parent.unwrap());
         }
     }
 
     pub fn set_understanding(&mut self, topic_index: NodeIndex, understanding: usize) -> Result<(), SubjectError> {
-        if self.topics.neighbors_directed(topic_index, Outgoing).count() == 0 {
+        if self.get_children(topic_index).count() == 0 {
             self._set_understanding(topic_index, understanding);
             Ok(())
         } else {
@@ -172,7 +203,7 @@ impl Subject {
     pub fn _set_understanding(&mut self, topic_index: NodeIndex, understanding: usize) {
         let topic = self.topics.node_weight_mut(topic_index).unwrap();
         topic.understanding= understanding;
-        let parent = self.topics.neighbors_directed(topic_index, Incoming).next();
+        let parent = self.get_parent(topic_index);
         if parent.is_some() {
             self.update_attributes(parent.unwrap());
         }
