@@ -7,7 +7,7 @@ function InfoBox({
 	const { subject } = useContext(SubjectContext)
 
 	async function addSubtopic() {
-		await invoke("add_subtopic", {subjectId: subject.id, id: topic.data.id, difficulty:50, understanding:1, name:"new topic"});
+		await invoke("add_subtopic", {subjectId: subject.id, id: topic.data.id, name:"new topic"});
 	}
 	async function deleteTopic() {
 		await invoke("remove_topic", {subjectId: subject.id, id:topic.data.id})

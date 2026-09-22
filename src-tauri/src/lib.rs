@@ -96,17 +96,18 @@ fn set_name(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: u
 }
 
 #[tauri::command]
-fn add_subtopic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize, difficulty: usize, understanding: usize, name: String) -> Result<(), Error>{
+fn add_subtopic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize, name: String) -> Result<(), Error>{
     let subjects = &mut state.lock().unwrap().subjects;
     let subject = subjects.get_subject(subject_id);
+    let topic = subject.get_topic(NodeIndex::new(id))?.clone();
     subject.add_topic(
         Topic {
-            difficulty: difficulty,
-            understanding: understanding,
+            difficulty: topic.difficulty,
+            understanding: topic.understanding,
             name: name.clone()
         },
         NodeIndex::new(id)
-    );
+    )?;
 
     app.emit("subject-changed", subject.clone())?;
     Ok(())
@@ -132,6 +133,24 @@ fn move_topic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id:
     Ok(())
 }
 
+#[tauri::command]
+fn undo(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize) -> Result<(),Error>{
+    let subjects = &mut state.lock().unwrap().subjects;
+    let subject = subjects.get_subject(subject_id);
+    subject.undo();
+    app.emit("subject-changed", subject.clone())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn redo(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize) -> Result<(),Error>{
+    let subjects = &mut state.lock().unwrap().subjects;
+    let subject = subjects.get_subject(subject_id);
+    subject.redo();
+    app.emit("subject-changed", subject.clone())?;
+    Ok(())
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -143,7 +162,9 @@ pub fn run() {
             move_topic,
             set_difficulty,
             set_understanding,
-            set_name
+            set_name,
+            undo,
+            redo
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -12,6 +12,14 @@ function App() {
 		await invoke("move_topic", {subjectId: subject.id, id: currentTopic, newParent: 2});
 	}
 
+
+	async function undo() {
+		await invoke("undo", {subjectId: subject.id});
+	}
+	async function redo() {
+		await invoke("redo", {subjectId: subject.id});
+	}
+
 	async function createSubject() {
 		await invoke("create_subject");
 		setCurrentTopic(0)
@@ -29,6 +37,8 @@ function App() {
 <div id="app">
 	<div>
 		<button onClick={move_topic}>Move Topic</button>
+		<button onClick={undo}>Undo</button>
+		<button onClick={redo}>Redo</button>
 		<button onClick={createSubject}>Create Subject</button>
 	</div>
 	<SubjectContext.Provider value = {{ subject: subject }}>
