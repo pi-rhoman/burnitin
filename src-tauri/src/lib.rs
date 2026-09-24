@@ -1,10 +1,12 @@
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
-mod subject;
 mod topic;
-use crate::subject::{Subjects, SubjectError};
+mod subjects;
+use crate::subjects::subject::{SubjectError};
+use crate::subjects::{Subjects};
 use crate::topic::{Topic};
+use crate::subjects::subject::Subject;
 use std::sync::{Mutex};
-use petgraph::graph::{Node, NodeIndex};
+use petgraph::graph::{NodeIndex};
 use tauri::{State, AppHandle, Emitter};
 use std::io;
 
@@ -44,7 +46,9 @@ impl From<SubjectError> for Error {
     fn from(err: SubjectError) -> Self {
         Error::SubjectError(err.to_string())
     }
-}pub(crate) struct SubjectState {
+}
+
+pub(crate) struct SubjectState {
     subjects: Subjects
 }
 
@@ -62,7 +66,6 @@ fn create_subject(app: AppHandle, state: State<'_, Mutex<SubjectState>>) -> Resu
     // then emit an event to notify the frontend of the change
     let subjects = &mut state.lock().unwrap().subjects;
     let new_subject = &*subjects.new_subject();
-
     app.emit("subject-changed", new_subject)?;
     Ok(())
 }

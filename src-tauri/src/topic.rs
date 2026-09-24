@@ -1,3 +1,4 @@
+use petgraph::{graph::NodeIndex, stable_graph::StableGraph};
 #[derive(Debug, Clone)]
 pub struct Topic {
     pub difficulty: usize,
@@ -18,6 +19,46 @@ impl Default for Topic{
 impl Topic {
     pub fn new() -> Topic{
         Topic::default()
+    }
+
+}
+
+#[derive(serde::Serialize, Debug, Clone)]
+pub struct TopicDTO {
+    id: usize,
+    difficulty: usize,
+    understanding: usize,
+    name: String,
+    subtopics: Vec<TopicDTO>
+}
+
+impl TopicDTO {
+    pub fn from(topic_index: NodeIndex, topics: &StableGraph<Topic, ()>) -> TopicDTO{
+            let topic = topics.node_weight(topic_index).unwrap();
+            let mut topic_dto = TopicDTO {
+                difficulty: topic.difficulty,
+                understanding: topic.understanding,
+                name: topic.name.clone(),
+                subtopics: Vec::new(),
+                id: topic_index.index()
+            };
+            for child_index in topics.neighbors_directed(topic_index, petgraph::Direction::Outgoing) {
+                topic_dto.subtopics.push(TopicDTO::from(child_index, topics));
+            }
+            topic_dto
+    }
+
+    pub fn get_difficulty(&self) -> usize{
+        self.difficulty
+    }
+    pub fn get_understanding(&self) -> usize{
+        self.understanding
+    }
+    pub fn get_name(&self) -> String{
+        self.name.clone()
+    }
+    pub fn get_subtopics(&self) -> Vec<TopicDTO>{
+        self.subtopics.clone()
     }
 
 }

@@ -1,15 +1,10 @@
-
-use std::thread::sleep;
-
 use petgraph::Direction::{Incoming, Outgoing};
 use petgraph::stable_graph::{StableGraph, Neighbors};
 use petgraph::{Directed};
 use petgraph::visit::EdgeRef;
 use petgraph::graph::{NodeIndex};
-use tauri::plugin::BuilderError::ReservedName;
-use crate::subject::SubjectError::{ActionNotPermitted, NoNodeFound};
-use crate::topic;
-use crate::{topic::Topic};
+use self::SubjectError::{ActionNotPermitted, NoNodeFound};
+use crate::topic::{Topic, TopicDTO};
 use serde::ser::SerializeStruct;
 
 #[derive(Debug, Clone)]
@@ -58,9 +53,6 @@ pub struct Subject {
     undos: Vec<Action>
 }
 
-pub struct Subjects {
-    subjects: Vec<Subject>
-}
 
 #[derive(serde::Serialize)]
 struct SubjectDTO {
@@ -80,31 +72,6 @@ impl SubjectDTO {
     }
 }
 
-#[derive(serde::Serialize, Debug, Clone)]
-struct TopicDTO {
-    id: usize,
-    difficulty: usize,
-    understanding: usize,
-    name: String,
-    subtopics: Vec<TopicDTO>
-}
-
-impl TopicDTO {
-    fn from(topic_index: NodeIndex, topics: &StableGraph<Topic, ()>) -> TopicDTO{
-            let topic = topics.node_weight(topic_index).unwrap();
-            let mut topic_dto = TopicDTO {
-                difficulty: topic.difficulty,
-                understanding: topic.understanding,
-                name: topic.name.clone(),
-                subtopics: Vec::new(),
-                id: topic_index.index()
-            };
-            for child_index in topics.neighbors_directed(topic_index, petgraph::Direction::Outgoing) {
-                topic_dto.subtopics.push(TopicDTO::from(child_index, topics));
-            }
-            topic_dto
-    }
-}
 
 impl serde::Serialize for Subject{
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -124,7 +91,7 @@ impl serde::Serialize for Subject{
 
 impl Subject {
 
-    fn new(id: usize) -> Subject{
+    pub(super) fn new(id: usize) -> Subject{
         let mut new_graph = StableGraph::new();
         let root = Topic::new();
         let root_index = new_graph.add_node(root);
@@ -136,6 +103,7 @@ impl Subject {
             undos: Vec::new()
         }
     }
+
 
     pub fn undo(&mut self){
         let action = self.actions.pop();
@@ -152,8 +120,6 @@ impl Subject {
             Some(Action::MoveTopic { topic, parent:_, original_parent }) => {let _ = self._move_topic(topic, original_parent, false);}
             None => ()
         };
-        println!("actions {:#?}", self.actions);
-        println!("undos {:#?}", self.undos);
     }
 
     pub fn redo(&mut self) {
@@ -171,16 +137,11 @@ impl Subject {
             Some(action) => self.actions.push(action),
             None => ()
         }
-        println!("actions {:#?}", self.actions);
-        println!("undos {:#?}", self.undos);
     }
 
     fn record_action(&mut self, action: Action){
         self.actions.push(action);
-        println!("cleared undos {:#?}", self.undos);
         self.undos.clear();
-        println!("actions {:#?}", self.actions);
-        println!("undos {:#?}", self.undos);
     }
 
     pub fn get_topic(&mut self, topic_index: NodeIndex) -> Result<&mut Topic, SubjectError> {
@@ -198,6 +159,10 @@ impl Subject {
     fn get_descendants(&self, topic: NodeIndex) -> Box< dyn Iterator<Item=NodeIndex> + '_>{
         Box::new(self.get_children(topic)
             .flat_map(move |c| std::iter::once(c).chain(self.get_descendants(c))))
+    }
+
+    pub fn get_id(&self) -> usize{
+        self.id
     }
 
     pub fn add_topic(&mut self, topic: Topic, parent: NodeIndex) -> Result<(), SubjectError>{
@@ -219,14 +184,14 @@ impl Subject {
 
     fn _add_topic_dto(&mut self, topic_dto: TopicDTO, parent: NodeIndex) {
         let topic = Topic { 
-                difficulty: topic_dto.difficulty, 
-                understanding: topic_dto.understanding, 
-                name: topic_dto.name.clone() 
+                difficulty: topic_dto.get_difficulty(), 
+                understanding: topic_dto.get_understanding(), 
+                name: topic_dto.get_name()
             };
         let subtopic_index = self.topics.add_node(topic);
         self.topics.add_edge(parent, subtopic_index, ());
         self.update_attributes(parent);
-        for child in topic_dto.subtopics.clone() {
+        for child in topic_dto.get_subtopics(){
             self._add_topic_dto(child, subtopic_index);
         }
     } 
@@ -244,7 +209,7 @@ impl Subject {
             return Err(ActionNotPermitted("remove root node".to_string()));
         }
         let parent = self.get_parent(topic).unwrap();
-        let removed_topic = self._remove_topic_rec(topic);
+        self._remove_topic_rec(topic)?;
         self.update_attributes(parent);
         Ok(())
     }
@@ -289,7 +254,7 @@ impl Subject {
             .map(|c| self.topics.node_weight(c).unwrap().difficulty)
             .sum::<usize>();
         if count_children != 0 {
-            let mut avg_difficulty = sum_difficulties / count_children;
+            let avg_difficulty = sum_difficulties / count_children;
             // set understanding based on formula with more difficult topics contibuting more to the understanding of their parent
             let sum_understandings= children
                 .clone()
@@ -366,42 +331,6 @@ impl Subject {
     }
 }
 
-impl Default for Subjects {
-    fn default() -> Self {
-        Self {
-            subjects: Vec::new()
-        }
-    }
-}
-
-impl Subjects {
-    pub fn new() -> Subjects{
-        Subjects::default()
-    }
-
-    pub fn next_id(&self) -> usize{
-        let mut ids = self.subjects
-            .iter()
-            .map(|s| s.id)
-            .clone()
-            .collect::<Vec<usize>>();
-        ids.sort();
-        ids.clone().into_iter().enumerate()
-            .position(|(index, id)| id != index)
-            .map_or(ids.len(), |i| i)
-    }
-
-    pub fn new_subject(&mut self) -> &mut Subject{
-        let id = self.next_id();
-        let new_subject = Subject::new(id);
-        self.subjects.push(new_subject);
-        self.get_subject(id)
-    }
-
-    pub fn get_subject(&mut self, id: usize) -> &mut Subject{
-        self.subjects.iter_mut().find(|s| s.id == id).unwrap()
-    }
-}
 
 
 #[derive(Debug, thiserror::Error)]
@@ -411,4 +340,3 @@ pub enum SubjectError {
     #[error("no node by id: {0}")]
     NoNodeFound(usize)
 }
-
