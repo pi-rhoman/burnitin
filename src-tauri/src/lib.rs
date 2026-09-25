@@ -1,36 +1,40 @@
+mod subjects;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 mod topic;
-mod subjects;
-use crate::subjects::subject::{SubjectError};
-use crate::subjects::{Subjects};
-use crate::topic::{Topic};
-use std::sync::{Mutex};
-use tauri::{AppHandle, Emitter, Manager, State};
+use crate::subjects::subject::{SubjectError, Subject};
+use crate::subjects::Subjects;
+use crate::topic::Topic;
+use serde_json::json;
 use std::io;
-use uuid::{Uuid};
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_store::StoreExt;
+use uuid::Uuid;
 
 #[derive(Debug, thiserror::Error)]
 enum Error {
-      #[error(transparent)]
-      Io(#[from] io::Error),
-      #[error("the mutex was poisoned")]
-      PoisonError(String),
-      #[error("tauri error")]
-      TauriError(String),
-      #[error(transparent)]
-      SubjectError(#[from] SubjectError),
-      #[error(transparent)]
-      Uuid(#[from] uuid::Error)
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error("the mutex was poisoned")]
+    PoisonError(String),
+    #[error("tauri error")]
+    TauriError(String),
+    #[error(transparent)]
+    SubjectError(#[from] SubjectError),
+    #[error(transparent)]
+    Uuid(#[from] uuid::Error),
+    #[error(transparent)]
+    Store(#[from] tauri_plugin_store::Error)
 }
 
 // we must manually implement serde::Serialize
 impl serde::Serialize for Error {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-        where
-            S: serde::ser::Serializer,
-        {
-            serializer.serialize_str(self.to_string().as_ref())
-        }
+    where
+        S: serde::ser::Serializer,
+    {
+        serializer.serialize_str(self.to_string().as_ref())
+    }
 }
 
 impl<T> From<std::sync::PoisonError<T>> for Error {
@@ -46,136 +50,260 @@ impl From<tauri::Error> for Error {
 
 pub(crate) struct SubjectState {
     subjects: Subjects,
+    app: AppHandle,
 }
 
 impl SubjectState {
-    fn new() -> Self {
+    fn new(app: AppHandle) -> Self {
         Self {
             subjects: Subjects::new(),
+            app: app,
         }
     }
 
+    fn save_subject_ids(&self) -> Result<(), tauri_plugin_store::Error> {
+        let store = self.app.store("subjects.json")?;
+        store.set("subjects", json!(self.subjects.get_ids()));
+        store.close_resource();
+        Ok(())
+    }
+
+    fn load_subjects(&mut self) -> Result<(), tauri_plugin_store::Error>{
+        let store = self.app.store("subjects.json")?;
+        if let Some(subject_ids) = store.get("subjects"){ // if we have a subjects field in subjects.json
+            if let Some(subject_ids) = subject_ids.as_array(){ // if the type of that field is an array
+                for subject_id in subject_ids{
+                    self.load_subject(subject_id.as_str().unwrap())?;
+                }
+
+            }
+        }
+        
+        store.close_resource();
+        Ok(())
+    }
+
+    fn save_subject(&self, subject_id: Uuid) -> Result<(), Error>{
+        let binding = subject_id.to_string();
+        let urn = binding.as_str();
+        let store = self.app.store("subjects.json")?;
+        store.set("subject_".to_owned() + urn, json!(self.subjects.get_subject(subject_id)));
+        store.close_resource();
+        Ok(())
+    }
+
+    fn load_subject(&mut self, subject_id: &str) -> Result<(), tauri_plugin_store::Error>{
+        let store = self.app.store("subjects.json")?;
+        let subject_value = store.get("subject_".to_owned() + subject_id).unwrap();
+        let subject: Subject = serde_json::from_value(subject_value)?;
+        self.subjects.load_subject(subject);
+        //println!("{:?}", subject_value);
+        store.close_resource();
+        Ok(())
+    }
 }
 
+
 #[tauri::command]
-fn create_subject(app: AppHandle, state: State<'_, Mutex<SubjectState>>) -> Result<(), Error>{
+fn create_subject(app: AppHandle, state: State<'_, Mutex<SubjectState>>) -> Result<(), Error> {
     // create a new subject with a root topic and add it to subject state
     // then emit an event to notify the frontend of the change
-    let subjects = &mut state.lock()?.subjects;
+    let state = &mut state.lock()?;
+    let subjects = &mut state.subjects;
     let new_subject = &*subjects.new_subject();
     app.emit("subject-changed", new_subject)?;
+    let new_subject_id = new_subject.get_id().clone();
+    state.save_subject(new_subject_id)?;
+    state.save_subject_ids()?;
     Ok(())
 }
 
 
 #[tauri::command]
-fn set_difficulty(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: &str, id: &str, difficulty: usize) -> Result<() ,Error>{
+fn get_subject_ids(state: State<'_, Mutex<SubjectState>>) -> Result<Vec<Uuid>, Error> {
+    // create a new subject with a root topic and add it to subject state
+    // then emit an event to notify the frontend of the change
+    let state = &mut state.lock()?;
+    let subjects = &mut state.subjects;
+    Ok(subjects.get_ids())
+}
+
+#[tauri::command]
+fn get_subject(state: State<'_, Mutex<SubjectState>>, subject_id: &str) -> Result<Subject, Error> {
+
     let subjects = &mut state.lock()?.subjects;
-    let subject_uuid:Uuid = Uuid::parse_str(subject_id)?;
-    let topic_uuid = Uuid::parse_str(id)?;
+    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
     let subject = subjects.get_subject(subject_uuid);
+    Ok(subject.clone())
+}
+
+#[tauri::command]
+fn set_difficulty(
+    app: AppHandle,
+    state: State<'_, Mutex<SubjectState>>,
+    subject_id: &str,
+    id: &str,
+    difficulty: usize,
+) -> Result<(), Error> {
+    let state = &mut state.lock()?;
+    let subjects = &mut state.subjects;
+    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
+    let topic_uuid = Uuid::parse_str(id)?;
+    let subject = subjects.get_subject_mut(subject_uuid);
     subject.set_difficulty(topic_uuid, difficulty)?;
     app.emit("subject-changed", subject.clone())?;
+    state.save_subject(subject_uuid)?;
     Ok(())
 }
 
 #[tauri::command]
-fn set_understanding(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: &str, id: &str, understanding: usize) -> Result<() ,Error>{
-    let subjects = &mut state.lock()?.subjects;
-    let subject_uuid:Uuid = Uuid::parse_str(subject_id)?;
+fn set_understanding(
+    app: AppHandle,
+    state: State<'_, Mutex<SubjectState>>,
+    subject_id: &str,
+    id: &str,
+    understanding: usize,
+) -> Result<(), Error> {
+    let state = &mut state.lock()?;
+    let subjects = &mut state.subjects;
+    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
     let topic_uuid = Uuid::parse_str(id)?;
-    let subject = subjects.get_subject(subject_uuid);
+    let subject = subjects.get_subject_mut(subject_uuid);
     subject.set_understanding(topic_uuid, understanding)?;
     app.emit("subject-changed", subject.clone())?;
+    state.save_subject(subject_uuid)?;
     Ok(())
 }
 
 #[tauri::command]
-fn set_name(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: &str, id: &str, name: String) -> Result<() ,Error>{
-    let subjects = &mut state.lock()?.subjects;
-    let subject_uuid:Uuid = Uuid::parse_str(subject_id)?;
+fn set_name(
+    app: AppHandle,
+    state: State<'_, Mutex<SubjectState>>,
+    subject_id: &str,
+    id: &str,
+    name: String,
+) -> Result<(), Error> {
+    let state = &mut state.lock()?;
+    let subjects = &mut state.subjects;
+    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
     let topic_uuid = Uuid::parse_str(id)?;
-    let subject = subjects.get_subject(subject_uuid);
+    let subject = subjects.get_subject_mut(subject_uuid);
     subject.set_name(topic_uuid, name)?;
     app.emit("subject-changed", subject.clone())?;
+    state.save_subject(subject_uuid)?;
     Ok(())
 }
 
 #[tauri::command]
-fn add_subtopic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: &str, id: &str, name: String) -> Result<(), Error>{
-    let subjects = &mut state.lock()?.subjects;
-    let subject_uuid:Uuid = Uuid::parse_str(subject_id)?;
+fn add_subtopic(
+    app: AppHandle,
+    state: State<'_, Mutex<SubjectState>>,
+    subject_id: &str,
+    id: &str,
+    name: String,
+) -> Result<(), Error> {
+    let state = &mut state.lock()?;
+    let subjects = &mut state.subjects;
+    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
     let topic_uuid = Uuid::parse_str(id)?;
-    let subject = subjects.get_subject(subject_uuid);
+    let subject = subjects.get_subject_mut(subject_uuid);
     let topic = subject.get_topic(topic_uuid)?.clone();
     subject.add_topic(
-        Topic::new(
-            topic.difficulty,
-            topic.understanding,
-            name.clone()
-        ), 
-        topic_uuid
+        Topic::new(topic.difficulty, topic.understanding, name.clone()),
+        topic_uuid,
     )?;
 
     app.emit("subject-changed", subject.clone())?;
+    state.save_subject(subject_uuid)?;
     Ok(())
-
 }
 
 #[tauri::command]
-fn remove_topic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: &str, id: &str) -> Result<(),Error>{
-    let subjects = &mut state.lock()?.subjects;
-    let subject_uuid:Uuid = Uuid::parse_str(subject_id)?;
+fn remove_topic(
+    app: AppHandle,
+    state: State<'_, Mutex<SubjectState>>,
+    subject_id: &str,
+    id: &str,
+) -> Result<(), Error> {
+    let state = &mut state.lock()?;
+    let subjects = &mut state.subjects;
+    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
     let topic_uuid = Uuid::parse_str(id)?;
-    let subject = subjects.get_subject(subject_uuid);
+    let subject = subjects.get_subject_mut(subject_uuid);
     subject.remove_topic(topic_uuid)?;
     app.emit("subject-changed", subject.clone())?;
+    state.save_subject(subject_uuid)?;
     Ok(())
 }
 
-
 #[tauri::command]
-fn move_topic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: &str, id: &str, new_parent_id: &str) -> Result<(),Error>{
-    let subjects = &mut state.lock()?.subjects;
-    let subject_uuid:Uuid = Uuid::parse_str(subject_id)?;
+fn move_topic(
+    app: AppHandle,
+    state: State<'_, Mutex<SubjectState>>,
+    subject_id: &str,
+    id: &str,
+    new_parent_id: &str,
+) -> Result<(), Error> {
+    let state = &mut state.lock()?;
+    let subjects = &mut state.subjects;
+    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
     let topic_uuid = Uuid::parse_str(id)?;
-    let new_parent_uuid= Uuid::parse_str(new_parent_id)?;
-    
-    let subject = subjects.get_subject(subject_uuid);
+    let new_parent_uuid = Uuid::parse_str(new_parent_id)?;
+
+    let subject = subjects.get_subject_mut(subject_uuid);
     subject.move_topic(topic_uuid, new_parent_uuid)?;
     app.emit("subject-changed", subject.clone())?;
+    state.save_subject(subject_uuid)?;
     Ok(())
 }
 
 #[tauri::command]
-fn undo(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: &str) -> Result<(),Error>{
-    let subjects = &mut state.lock()?.subjects;
-    let subject_uuid:Uuid = Uuid::parse_str(subject_id)?;
-    let subject = subjects.get_subject(subject_uuid);
+fn undo(
+    app: AppHandle,
+    state: State<'_, Mutex<SubjectState>>,
+    subject_id: &str,
+) -> Result<(), Error> {
+    let state = &mut state.lock()?;
+    let subjects = &mut state.subjects;
+    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
+    let subject = subjects.get_subject_mut(subject_uuid);
     subject.undo();
     app.emit("subject-changed", subject.clone())?;
+    state.save_subject(subject_uuid)?;
     Ok(())
 }
 
 #[tauri::command]
-fn redo(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: &str) -> Result<(),Error>{
-    let subjects = &mut state.lock()?.subjects;
-    let subject_uuid:Uuid = Uuid::parse_str(subject_id)?;
-    let subject = subjects.get_subject(subject_uuid);
+fn redo(
+    app: AppHandle,
+    state: State<'_, Mutex<SubjectState>>,
+    subject_id: &str,
+) -> Result<(), Error> {
+    let state = &mut state.lock()?;
+    let subjects = &mut state.subjects;
+    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
+    let subject = subjects.get_subject_mut(subject_uuid);
     subject.redo();
     app.emit("subject-changed", subject.clone())?;
+    state.save_subject(subject_uuid)?;
     Ok(())
 }
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            app.manage(Mutex::new(SubjectState::new()));
+            let state = Mutex::new(SubjectState::new(app.handle().clone()));
+            state.lock().expect("failed to lock state").load_subjects()?;
+            app.manage(state);
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             create_subject,
+            get_subject_ids,
+            get_subject,
             add_subtopic,
             remove_topic,
             move_topic,

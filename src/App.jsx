@@ -20,16 +20,23 @@ function App() {
 		await invoke("redo", {subjectId: subject.id});
 	}
 
-	async function createSubject() {
+	async function newSubject() {
 		await invoke("create_subject");
 		setCurrentTopic(0)
 	}
 	
+
 	useEffect(() => {
 		const subjectChanged = listen("subject-changed", (event) => {setSubject(event.payload)})
+		async function get_subject_ids() {
+			let subject_ids =await invoke("get_subject_ids", {});
+			console.log(subject_ids);
+			setSubject(await invoke("get_subject", {subjectId:subject_ids[0]}))
+		}
+		get_subject_ids();
 		
 		return () => {
-			subjectChanged.then((fn) => fn())
+			subjectChanged.then((fn) => fn());
 		}
 	})
 
@@ -39,7 +46,8 @@ function App() {
 		<button onClick={move_topic}>Move Topic</button>
 		<button onClick={undo}>Undo</button>
 		<button onClick={redo}>Redo</button>
-		<button onClick={createSubject}>Create Subject</button>
+		<button onClick={newSubject}>New Subject</button>
+		<input type="text" onChange={() => {}}/>
 	</div>
 	<SubjectContext.Provider value = {{ subject: subject }}>
 		<Tree 
