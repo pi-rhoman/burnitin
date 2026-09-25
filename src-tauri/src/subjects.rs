@@ -1,4 +1,5 @@
 use crate::subjects::subject::{Subject};
+use uuid::Uuid;
 pub mod subject;
 pub struct Subjects {
     subjects: Vec<Subject>
@@ -18,16 +19,8 @@ impl Subjects {
         Subjects::default()
     }
 
-    pub fn next_id(&self) -> usize{
-        let mut ids = self.subjects
-            .iter()
-            .map(|s| s.get_id())
-            .clone()
-            .collect::<Vec<usize>>();
-        ids.sort();
-        ids.clone().into_iter().enumerate()
-            .position(|(index, id)| id != index)
-            .map_or(ids.len(), |i| i)
+    pub fn next_id(&self) -> Uuid{
+        Uuid::new_v4()
     }
 
     pub fn new_subject(&mut self) -> &mut Subject{
@@ -37,7 +30,7 @@ impl Subjects {
         self.get_subject(id)
     }
 
-    pub fn get_subject(&mut self, id: usize) -> &mut Subject{
+    pub fn get_subject(&mut self, id: Uuid) -> &mut Subject{
         self.subjects.iter_mut().find(|s| s.get_id() == id).unwrap()
     }
 }

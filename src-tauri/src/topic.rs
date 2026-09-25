@@ -1,6 +1,8 @@
-use petgraph::{graph::NodeIndex, stable_graph::StableGraph};
+use petgraph::{Directed, graph::NodeIndex, stable_graph::StableGraph};
+use uuid::Uuid;
 #[derive(Debug, Clone)]
 pub struct Topic {
+    pub id: Uuid,
     pub difficulty: usize,
     pub understanding: usize,
     pub name: String,
@@ -8,24 +10,31 @@ pub struct Topic {
 
 impl Default for Topic{
     fn default() -> Self {
+        let id = Uuid::new_v4();
         Self {
+            id: id, 
             difficulty: 50,
             understanding: 1,
-            name: String::new()
+            name: "new subject".to_string()
         }
     }
 }
 
 impl Topic {
-    pub fn new() -> Topic{
-        Topic::default()
+    pub fn new(difficulty: usize, understanding: usize, name: String) -> Topic{
+        Self {
+            id: Uuid::new_v4(),
+            difficulty: difficulty,
+            understanding: understanding,
+            name: name
+        }
     }
 
 }
 
 #[derive(serde::Serialize, Debug, Clone)]
 pub struct TopicDTO {
-    id: usize,
+    id: Uuid,
     difficulty: usize,
     understanding: usize,
     name: String,
@@ -33,14 +42,14 @@ pub struct TopicDTO {
 }
 
 impl TopicDTO {
-    pub fn from(topic_index: NodeIndex, topics: &StableGraph<Topic, ()>) -> TopicDTO{
+    pub fn from(topic_index: NodeIndex, topics: &StableGraph<Topic, (), Directed>) -> TopicDTO{
             let topic = topics.node_weight(topic_index).unwrap();
             let mut topic_dto = TopicDTO {
                 difficulty: topic.difficulty,
                 understanding: topic.understanding,
                 name: topic.name.clone(),
                 subtopics: Vec::new(),
-                id: topic_index.index()
+                id: topic.id,
             };
             for child_index in topics.neighbors_directed(topic_index, petgraph::Direction::Outgoing) {
                 topic_dto.subtopics.push(TopicDTO::from(child_index, topics));
@@ -59,6 +68,9 @@ impl TopicDTO {
     }
     pub fn get_subtopics(&self) -> Vec<TopicDTO>{
         self.subtopics.clone()
+    }
+    pub fn get_id(&self) -> Uuid{
+        self.id
     }
 
 }

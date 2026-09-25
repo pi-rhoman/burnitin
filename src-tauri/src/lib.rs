@@ -4,11 +4,10 @@ mod subjects;
 use crate::subjects::subject::{SubjectError};
 use crate::subjects::{Subjects};
 use crate::topic::{Topic};
-use crate::subjects::subject::Subject;
 use std::sync::{Mutex};
-use petgraph::graph::{NodeIndex};
-use tauri::{State, AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager, State};
 use std::io;
+use uuid::{Uuid};
 
 #[derive(Debug, thiserror::Error)]
 enum Error {
@@ -18,8 +17,10 @@ enum Error {
       PoisonError(String),
       #[error("tauri error")]
       TauriError(String),
-      #[error("{0}")]
-      SubjectError(String)
+      #[error(transparent)]
+      SubjectError(#[from] SubjectError),
+      #[error(transparent)]
+      Uuid(#[from] uuid::Error)
 }
 
 // we must manually implement serde::Serialize
@@ -42,29 +43,25 @@ impl From<tauri::Error> for Error {
         Error::TauriError(err.to_string())
     }
 }
-impl From<SubjectError> for Error {
-    fn from(err: SubjectError) -> Self {
-        Error::SubjectError(err.to_string())
-    }
-}
 
 pub(crate) struct SubjectState {
-    subjects: Subjects
+    subjects: Subjects,
 }
 
-impl Default for SubjectState {
-    fn default() -> Self {
+impl SubjectState {
+    fn new() -> Self {
         Self {
-            subjects: Subjects::new()
+            subjects: Subjects::new(),
         }
     }
+
 }
 
 #[tauri::command]
 fn create_subject(app: AppHandle, state: State<'_, Mutex<SubjectState>>) -> Result<(), Error>{
     // create a new subject with a root topic and add it to subject state
     // then emit an event to notify the frontend of the change
-    let subjects = &mut state.lock().unwrap().subjects;
+    let subjects = &mut state.lock()?.subjects;
     let new_subject = &*subjects.new_subject();
     app.emit("subject-changed", new_subject)?;
     Ok(())
@@ -72,44 +69,52 @@ fn create_subject(app: AppHandle, state: State<'_, Mutex<SubjectState>>) -> Resu
 
 
 #[tauri::command]
-fn set_difficulty(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize, difficulty: usize) -> Result<() ,Error>{
-    let subjects = &mut state.lock().unwrap().subjects;
-    let subject = subjects.get_subject(subject_id);
-    subject.set_difficulty(NodeIndex::new(id), difficulty)?;
+fn set_difficulty(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: &str, id: &str, difficulty: usize) -> Result<() ,Error>{
+    let subjects = &mut state.lock()?.subjects;
+    let subject_uuid:Uuid = Uuid::parse_str(subject_id)?;
+    let topic_uuid = Uuid::parse_str(id)?;
+    let subject = subjects.get_subject(subject_uuid);
+    subject.set_difficulty(topic_uuid, difficulty)?;
     app.emit("subject-changed", subject.clone())?;
     Ok(())
 }
 
 #[tauri::command]
-fn set_understanding(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize, understanding: usize) -> Result<() ,Error>{
-    let subjects = &mut state.lock().unwrap().subjects;
-    let subject = subjects.get_subject(subject_id);
-    subject.set_understanding(NodeIndex::new(id), understanding)?;
+fn set_understanding(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: &str, id: &str, understanding: usize) -> Result<() ,Error>{
+    let subjects = &mut state.lock()?.subjects;
+    let subject_uuid:Uuid = Uuid::parse_str(subject_id)?;
+    let topic_uuid = Uuid::parse_str(id)?;
+    let subject = subjects.get_subject(subject_uuid);
+    subject.set_understanding(topic_uuid, understanding)?;
     app.emit("subject-changed", subject.clone())?;
     Ok(())
 }
 
 #[tauri::command]
-fn set_name(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize, name: String) -> Result<() ,Error>{
-    let subjects = &mut state.lock().unwrap().subjects;
-    let subject = subjects.get_subject(subject_id);
-    subject.set_name(NodeIndex::new(id), name);
+fn set_name(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: &str, id: &str, name: String) -> Result<() ,Error>{
+    let subjects = &mut state.lock()?.subjects;
+    let subject_uuid:Uuid = Uuid::parse_str(subject_id)?;
+    let topic_uuid = Uuid::parse_str(id)?;
+    let subject = subjects.get_subject(subject_uuid);
+    subject.set_name(topic_uuid, name)?;
     app.emit("subject-changed", subject.clone())?;
     Ok(())
 }
 
 #[tauri::command]
-fn add_subtopic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize, name: String) -> Result<(), Error>{
-    let subjects = &mut state.lock().unwrap().subjects;
-    let subject = subjects.get_subject(subject_id);
-    let topic = subject.get_topic(NodeIndex::new(id))?.clone();
+fn add_subtopic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: &str, id: &str, name: String) -> Result<(), Error>{
+    let subjects = &mut state.lock()?.subjects;
+    let subject_uuid:Uuid = Uuid::parse_str(subject_id)?;
+    let topic_uuid = Uuid::parse_str(id)?;
+    let subject = subjects.get_subject(subject_uuid);
+    let topic = subject.get_topic(topic_uuid)?.clone();
     subject.add_topic(
-        Topic {
-            difficulty: topic.difficulty,
-            understanding: topic.understanding,
-            name: name.clone()
-        },
-        NodeIndex::new(id)
+        Topic::new(
+            topic.difficulty,
+            topic.understanding,
+            name.clone()
+        ), 
+        topic_uuid
     )?;
 
     app.emit("subject-changed", subject.clone())?;
@@ -118,37 +123,45 @@ fn add_subtopic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_i
 }
 
 #[tauri::command]
-fn remove_topic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize) -> Result<(),Error>{
-    let subjects = &mut state.lock().unwrap().subjects;
-    let subject = subjects.get_subject(subject_id);
-    subject.remove_topic(NodeIndex::new(id))?;
+fn remove_topic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: &str, id: &str) -> Result<(),Error>{
+    let subjects = &mut state.lock()?.subjects;
+    let subject_uuid:Uuid = Uuid::parse_str(subject_id)?;
+    let topic_uuid = Uuid::parse_str(id)?;
+    let subject = subjects.get_subject(subject_uuid);
+    subject.remove_topic(topic_uuid)?;
     app.emit("subject-changed", subject.clone())?;
     Ok(())
 }
 
 
 #[tauri::command]
-fn move_topic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize, id: usize, new_parent: usize) -> Result<(),Error>{
-    let subjects = &mut state.lock().unwrap().subjects;
-    let subject = subjects.get_subject(subject_id);
-    subject.move_topic(NodeIndex::new(id), NodeIndex::new(new_parent))?;
+fn move_topic(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: &str, id: &str, new_parent_id: &str) -> Result<(),Error>{
+    let subjects = &mut state.lock()?.subjects;
+    let subject_uuid:Uuid = Uuid::parse_str(subject_id)?;
+    let topic_uuid = Uuid::parse_str(id)?;
+    let new_parent_uuid= Uuid::parse_str(new_parent_id)?;
+    
+    let subject = subjects.get_subject(subject_uuid);
+    subject.move_topic(topic_uuid, new_parent_uuid)?;
     app.emit("subject-changed", subject.clone())?;
     Ok(())
 }
 
 #[tauri::command]
-fn undo(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize) -> Result<(),Error>{
-    let subjects = &mut state.lock().unwrap().subjects;
-    let subject = subjects.get_subject(subject_id);
+fn undo(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: &str) -> Result<(),Error>{
+    let subjects = &mut state.lock()?.subjects;
+    let subject_uuid:Uuid = Uuid::parse_str(subject_id)?;
+    let subject = subjects.get_subject(subject_uuid);
     subject.undo();
     app.emit("subject-changed", subject.clone())?;
     Ok(())
 }
 
 #[tauri::command]
-fn redo(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize) -> Result<(),Error>{
-    let subjects = &mut state.lock().unwrap().subjects;
-    let subject = subjects.get_subject(subject_id);
+fn redo(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: &str) -> Result<(),Error>{
+    let subjects = &mut state.lock()?.subjects;
+    let subject_uuid:Uuid = Uuid::parse_str(subject_id)?;
+    let subject = subjects.get_subject(subject_uuid);
     subject.redo();
     app.emit("subject-changed", subject.clone())?;
     Ok(())
@@ -157,7 +170,10 @@ fn redo(app: AppHandle, state: State<'_, Mutex<SubjectState>>, subject_id: usize
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .manage(Mutex::new(SubjectState::default()))
+        .setup(|app| {
+            app.manage(Mutex::new(SubjectState::new()));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             create_subject,
             add_subtopic,
