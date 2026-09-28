@@ -1,13 +1,13 @@
-import { useState, useEffect, useRef, useReducer} from "react";
+import { useState, useEffect, useRef, useReducer, useContext} from "react";
 import { invoke } from "@tauri-apps/api/core";
 import * as d3 from "d3";
 import Node from "./Node"
+import { CurrentTopicContext } from "./App";
 function Tree({
   data,
-  currentTopic,
-  setCurrentTopic,
   radius=400,
 }) {
+	const { currentTopic, setCurrentTopic } = useContext(CurrentTopicContext)
 	var [nodes, setNodes] = useState(null);
 	var [zoom, setZoom] = useState(400);
 	
@@ -61,6 +61,25 @@ function Tree({
 			setNodes(cluster(nodes_hierarchy));
 		} 
 	}, [data, radius])
+
+	useEffect(() => {
+		if (currentTopic != null) {
+			// get topic.x and topic.y
+			let topic = nodes?.descendants().find((value) => {return value.data.id == currentTopic})
+			if (topic != null) {
+				// topic.x is theta and topic.y is r
+				let theta = topic.x * Math.PI / 180
+				let r = topic.y
+				// convert polar coordinates to cartesian
+				// 0 degrees is up so we need to switch the sin and cos from normal polar coords
+				let x = r* Math.sin(theta)
+				let y = -r* Math.cos(theta)
+
+				setSvgTransformX(-x);
+				setSvgTransformY(-y);
+			}
+		}
+	}, [currentTopic, nodes])
 	return (
 		<div id="tree-container" >
 			<svg 
@@ -84,13 +103,23 @@ function Tree({
 				}
 				{ 
 					nodes?.descendants().map((topic, index) => {
-						return <Node 
-							key={index} 
-							topic={topic}  
-							selected={topic.data.id === currentTopic}
-							setCurrentTopic={setCurrentTopic}
-							/>
-
+						if (topic.data.id !== currentTopic) {
+							return <Node 
+								key={index} 
+								topic={topic}  
+								/>
+						}
+					})
+				}
+				{/* Render the nodes in two separate parts so the infobox shows up on top */}
+				{ 
+					nodes?.descendants().map((topic, index) => {
+						if (topic.data.id === currentTopic) {
+							return <Node 
+								key={index} 
+								topic={topic}  
+								/>
+						}
 					})
 				}
 				<g>

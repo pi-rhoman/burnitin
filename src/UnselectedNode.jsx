@@ -1,8 +1,15 @@
 import * as d3 from "d3";
+import { CurrentTopicContext } from "./App";
+import {useContext} from "react";
+
 function UnselectedNode ({
 	topic,
-	select
 }) {
+	const { currentTopic, setCurrentTopic } = useContext(CurrentTopicContext)
+
+	function select() {
+		setCurrentTopic(topic.data.id)
+	}	
 	function getRadius(topic){
 		// return the radius of a node given a topic 
 		return topic.data.difficulty + 10;
@@ -16,7 +23,9 @@ function UnselectedNode ({
 		return ret
 	}
 	return (
-		<g  x={0} y={-topic.y} transform={"rotate(" + topic.x + ", 0, 0) translate(" + 0 + "," + -topic.y +") "}> 
+		<g  
+			transform={`rotate(${topic.x}, 0, 0) translate( 0, ${-topic.y}) `}
+			> 
 			<circle 
 				cx={0} 
 				cy={0} 

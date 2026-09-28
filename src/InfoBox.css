@@ -1,0 +1,111 @@
+.InfoBox {
+
+    foreignObject{
+        overflow: visible;
+        #InfoboxDiv {
+            background-color: white;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #ecebeb;
+            border-radius: .2em;
+            width: 20em;
+        }
+    }
+    header {
+        display: flex;
+        border-bottom: 1px solid #ecebeb;
+        align-items: flex-end;
+        justify-content: space-between;
+
+        h1 {
+            margin: 0;
+            padding-bottom: .3em;
+        }
+
+        button {
+            background: none;
+            border: none;
+            outline: none;
+            padding: .3em;
+            img {
+                width: 1em;
+                height: 1em;
+            }
+        }
+        button:hover{
+            background-color: #ddd;
+            /* border-radius: .5em; */
+        }
+    }
+    section, header{
+        padding: 1em;
+    }
+
+    #actions{
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-around;
+        h2 {
+            width: 100%;
+        }
+        button {
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            margin: 0;
+            padding-block: 0;
+            padding-inline: 0;
+            border: none;
+            border-radius: .5em;
+            padding: 0 1em;
+            img {
+                width: 2em;
+                height: 2em;
+                flex-grow: 1;
+            }
+        }
+
+        #AddSubtopic{
+            background-color: #89fc98
+        }
+
+        #DeleteTopic{
+            background-color: #fc8989;
+        }
+    }
+
+    h1, h2 {
+        font-family: "Inter", sans-serif;
+    }
+
+    h1 {
+        font-size: 1em;
+    }
+    h2 {
+        font-size: .7em;
+        margin: 0;
+        margin-bottom: .3em;
+    }
+
+    input{
+        /* --webkit-appearance:none;
+        appearance: none; */
+
+        box-sizing: border-box;
+        width: 100%;
+        padding: 0;
+        margin: 0;
+    }
+    input[type="text"]{
+        border:none;
+        background-color: #f3f3f3;
+        border: 1px solid #ddd;
+        padding: .5em;
+        border-radius: .4em;
+    }
+    input[type="text"]:focus-visible{
+        outline: none;
+        background-color: white;
+        border: 1px solid rgb(10, 124, 218)
+    }
+}

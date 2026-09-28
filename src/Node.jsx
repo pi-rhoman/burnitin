@@ -1,41 +1,22 @@
-import {useEffect, useState} from "react";
+import {useEffect, useState, useContext} from "react";
 import { listen } from "@tauri-apps/api/event";
 import UnselectedNode from "./UnselectedNode";
 import InfoBox from "./InfoBox";
+import { CurrentTopicContext } from "./App";
 function Node ({
 	topic,
-	selected,
-	setCurrentTopic
 }) {
-	const [modifiedTopic, setModifiedTopic] = useState(topic)
+
+	const { currentTopic, setCurrentTopic } = useContext(CurrentTopicContext)
 	function getNode() {
-		switch (selected) {
+		switch (currentTopic === topic.data.id) {
 			case false:
-				return <UnselectedNode topic={modifiedTopic} select={() => setCurrentTopic(modifiedTopic.data.id)}/>
+				return <UnselectedNode topic={topic} />
 		default:
-				return <InfoBox topic={modifiedTopic}/>;
+				return <InfoBox topic={topic}/>;
 		}
 
 	}
-
-	useEffect(() => {
-
-		const attributeSet = listen("attribute-set", (event) => {
-			if(modifiedTopic.data.id == event.payload.id){
-				setModifiedTopic({...modifiedTopic, data:event.payload})
-			}
-		})
-
-		
-		return () => {
-			attributeSet.then((fn) => fn())
-		}
-	})
-
-	useEffect(() => {
-		// reset the topic when the parent changes such as when a new topic is added
-		setModifiedTopic(topic)
-	}, [topic])
 
 	return (
 		getNode()

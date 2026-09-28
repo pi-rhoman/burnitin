@@ -22,29 +22,3 @@ svg {
 	height: 100%;
 }
 
-[contenteditable=true]:not(:focus):empty::after{
-  content: attr(placeholder);
-}
-
-
-[contenteditable=true]{
-  margin:0;
-  color:black;
-  font-size: 3em;
-  text-align: center;
-  width:100%;
-}
-
-#name-container{
-	display:flex;
-	align-items:center;
-	height:100%;
-}
-
-#buttons-container button{
-	font-size: 3em;
-	background-color: #FFF;
-	border: 1px solid black;
-	outline: none;
-	width:100%;
-}

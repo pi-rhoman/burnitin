@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import Tree from "./Tree";
 import "./App.css"
 export const SubjectContext = createContext(null)
+export const CurrentTopicContext = createContext(null)
 
 function App() {
 	const [subject, setSubject] = useState(null);
@@ -22,23 +23,28 @@ function App() {
 
 	async function newSubject() {
 		await invoke("create_subject");
-		setCurrentTopic(0)
 	}
 	
 
 	useEffect(() => {
-		const subjectChanged = listen("subject-changed", (event) => {setSubject(event.payload)})
+		const subjectCreated= listen("subject-created", (event) => {
+			setSubject(event.payload);
+			setCurrentTopic(event.payload.root.id)
+		})
+		const subjectChanged = listen("subject-changed", (event) => {
+			setSubject(event.payload);
+		})
+
 		async function get_subject_ids() {
 			let subject_ids =await invoke("get_subject_ids", {});
-			console.log(subject_ids);
 			setSubject(await invoke("get_subject", {subjectId:subject_ids[0]}))
 		}
 		get_subject_ids();
-		
 		return () => {
 			subjectChanged.then((fn) => fn());
+			subjectCreated.then((fn) => fn());
 		}
-	})
+	}, [])
 
 	return (
 <div id="app">
@@ -49,14 +55,13 @@ function App() {
 		<button onClick={newSubject}>New Subject</button>
 		<input type="text" onChange={() => {}}/>
 	</div>
-	<SubjectContext.Provider value = {{ subject: subject }}>
-		<Tree 
-			data={subject} 
-			currentTopic={currentTopic}
-			setCurrentTopic={setCurrentTopic}
-			/>
-	</SubjectContext.Provider>
-	
+	<CurrentTopicContext.Provider value = {{ currentTopic: currentTopic, setCurrentTopic:setCurrentTopic}}>
+		<SubjectContext.Provider value = {{ subject: subject }}>
+			<Tree 
+				data={subject} 
+				/>
+		</SubjectContext.Provider>
+	</CurrentTopicContext.Provider>
 	
 </div>
 	)

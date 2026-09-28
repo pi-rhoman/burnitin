@@ -42,7 +42,7 @@ pub struct TopicDTO {
 
 impl TopicDTO {
     pub fn from(topic_index: NodeIndex, topics: &StableGraph<Topic, (), Directed>) -> TopicDTO {
-        let topic = topics.node_weight(topic_index).unwrap();
+        let topic = topics.node_weight(topic_index).expect(format!("Node not found in tree {:?}", topic_index).as_str());
         let mut topic_dto = TopicDTO {
             difficulty: topic.difficulty,
             understanding: topic.understanding,
@@ -51,6 +51,7 @@ impl TopicDTO {
             id: topic.id,
         };
         for child_index in topics.neighbors_directed(topic_index, petgraph::Direction::Outgoing) {
+            
             topic_dto
                 .subtopics
                 .push(TopicDTO::from(child_index, topics));

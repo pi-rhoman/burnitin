@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::marker::PhantomData;
 
 use self::SubjectError::ActionNotPermitted;
+use crate::subjects::subject::SubjectError::NoNodeFound;
 use crate::topic::{Topic, TopicDTO};
 use petgraph::graph::NodeIndex;
 use petgraph::stable_graph::{Neighbors, StableGraph};
@@ -293,6 +294,7 @@ impl Subject {
     }
 
     fn record_action(&mut self, action: Action) {
+        
         self.actions.push(action);
         self.undos.clear();
     }
@@ -331,12 +333,13 @@ impl Subject {
         self.id
     }
 
-    pub fn add_topic(&mut self, topic: Topic, parent_id: Uuid) -> Result<(), SubjectError> {
+    pub fn add_topic(&mut self, topic: Topic, parent_id: Uuid) -> Result<Uuid, SubjectError> {
         let parent_index = self.get_topic_index(&parent_id)?;
         if !self.topics.contains_node(parent_index) {
             return Err(SubjectError::NoNodeFound(parent_id));
         }
-        self._add_topic(topic, parent_index, true)
+        self._add_topic(topic.clone(), parent_index, true)?;
+        Ok(topic.id)
     }
 
     fn _add_topic(
@@ -393,6 +396,7 @@ impl Subject {
             .get_parent(topic)
             .ok_or(ActionNotPermitted("remove root node".to_string()))?;
         self._remove_topic_rec(topic);
+        
         self.update_attributes(parent);
         Ok(())
     }
@@ -403,6 +407,7 @@ impl Subject {
         for child_index in children {
             self._remove_topic_rec(child_index);
         }
+        self.topic_indices.retain(|_, v| v != &topic_index);
         return self.topics.remove_node(topic_index).unwrap();
     }
 
@@ -497,13 +502,18 @@ impl Subject {
         topic_index: NodeIndex,
         difficulty: usize,
     ) -> Result<(), SubjectError> {
-        if self.get_children(topic_index).count() == 0 {
-            self._set_difficulty_inner(topic_index, difficulty);
-            return Ok(());
-        } else {
+        if self.get_children(topic_index).count() != 0 {
             return Err(SubjectError::ActionNotPermitted(
                 "set difficulty of an inner node".to_string(),
             ));
+        } else if difficulty > 99 || difficulty < 1 {
+            return Err(SubjectError::ActionNotPermitted(
+                format!("set difficulty out of bounds {}", difficulty).to_string(),
+            ));
+        }
+        else  {
+            self._set_difficulty_inner(topic_index, difficulty);
+            return Ok(());
         }
     }
 
@@ -536,13 +546,18 @@ impl Subject {
         topic_index: NodeIndex,
         understanding: usize,
     ) -> Result<(), SubjectError> {
-        if self.get_children(topic_index).count() == 0 {
-            self._set_understanding_inner(topic_index, understanding);
-            Ok(())
-        } else {
+        if self.get_children(topic_index).count() != 0 {
             return Err(SubjectError::ActionNotPermitted(
                 "set understanding of an inner node".to_string(),
             ));
+        } else if understanding > 99 || understanding < 1 {
+            return Err(SubjectError::ActionNotPermitted(
+                "set understanding out of bounds".to_string(),
+            ));
+        }
+        else  {
+            self._set_understanding_inner(topic_index, understanding);
+            return Ok(());
         }
     }
     pub fn _set_understanding_inner(&mut self, topic_index: NodeIndex, understanding: usize) {

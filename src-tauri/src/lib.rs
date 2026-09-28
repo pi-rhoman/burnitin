@@ -111,7 +111,7 @@ fn create_subject(app: AppHandle, state: State<'_, Mutex<SubjectState>>) -> Resu
     let state = &mut state.lock()?;
     let subjects = &mut state.subjects;
     let new_subject = &*subjects.new_subject();
-    app.emit("subject-changed", new_subject)?;
+    app.emit("subject-created", new_subject)?;
     let new_subject_id = new_subject.get_id().clone();
     state.save_subject(new_subject_id)?;
     state.save_subject_ids()?;
@@ -208,12 +208,12 @@ fn add_subtopic(
     let topic_uuid = Uuid::parse_str(id)?;
     let subject = subjects.get_subject_mut(subject_uuid);
     let topic = subject.get_topic(topic_uuid)?.clone();
-    subject.add_topic(
+    let subtopic_uuid = subject.add_topic(
         Topic::new(topic.difficulty, topic.understanding, name.clone()),
         topic_uuid,
     )?;
-
     app.emit("subject-changed", subject.clone())?;
+    app.emit("topic-added", subtopic_uuid.clone())?;
     state.save_subject(subject_uuid)?;
     Ok(())
 }
