@@ -13,8 +13,6 @@ function AttributeSetter({
     }
 
     useEffect(() => {
-        console.log(name)
-        console.log(defaultValue)
         if (ref.current != null){
             ref.current.value = defaultValue
             updateProgress(ref.current)

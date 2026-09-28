@@ -2,7 +2,6 @@ use std::collections::HashMap;
 use std::marker::PhantomData;
 
 use self::SubjectError::ActionNotPermitted;
-use crate::subjects::subject::SubjectError::NoNodeFound;
 use crate::topic::{Topic, TopicDTO};
 use petgraph::graph::NodeIndex;
 use petgraph::stable_graph::{Neighbors, StableGraph};
@@ -306,7 +305,7 @@ impl Subject {
             .ok_or(SubjectError::NoNodeFound(*topic_id))
     }
 
-    pub fn get_topic(&mut self, topic_id: Uuid) -> Result<&mut Topic, SubjectError> {
+    pub fn get_topic_mut(&mut self, topic_id: Uuid) -> Result<&mut Topic, SubjectError> {
         let topic_index = self.get_topic_index(&topic_id)?;
         Ok(self
             .topics
@@ -314,6 +313,12 @@ impl Subject {
             .expect("failed to maintain topic_indices correctly"))
     }
 
+    pub fn get_root(&self) -> &Topic {
+        self
+            .topics
+            .node_weight(self.root_index)
+            .expect("no root index in graph")
+    }
     fn get_parent(&self, topic: NodeIndex) -> Option<NodeIndex> {
         self.topics.neighbors_directed(topic, Incoming).next()
     }
@@ -488,7 +493,7 @@ impl Subject {
         difficulty: usize,
     ) -> Result<(), SubjectError> {
         let topic_index = self.get_topic_index(&topic_id)?;
-        let original_difficulty = self.get_topic(topic_id).unwrap().difficulty;
+        let original_difficulty = self.get_topic_mut(topic_id).unwrap().difficulty;
         self.record_action(Action::SetDifficulty {
             topic_index,
             difficulty,
@@ -532,7 +537,7 @@ impl Subject {
         understanding: usize,
     ) -> Result<(), SubjectError> {
         let topic_index = self.get_topic_index(&topic_id)?;
-        let oringinal_understanding = self.get_topic(topic_id).unwrap().understanding;
+        let oringinal_understanding = self.get_topic_mut(topic_id).unwrap().understanding;
         self.record_action(Action::SetUnderstanding {
             topic_index,
             understanding,
@@ -569,8 +574,11 @@ impl Subject {
         }
     }
     pub fn set_name(&mut self, topic_id: Uuid, name: String) -> Result<(), SubjectError> {
+        if name == String::new() {
+            return Err(SubjectError::ActionNotPermitted("set name to empty string".to_string()))
+        }
         let topic_index = self.get_topic_index(&topic_id)?;
-        let oringinal_name = self.get_topic(topic_id).unwrap().name.clone();
+        let oringinal_name = self.get_topic_mut(topic_id).unwrap().name.clone();
         self.record_action(Action::SetName {
             topic_index,
             name: name.clone(),

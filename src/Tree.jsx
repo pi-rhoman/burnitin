@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import * as d3 from "d3";
 import Node from "./Node"
 import { CurrentTopicContext } from "./App";
+import "./Tree.css"
 function Tree({
   data,
   radius=400,
@@ -81,7 +82,7 @@ function Tree({
 		}
 	}, [currentTopic, nodes])
 	return (
-		<div id="tree-container" >
+		<div className="Tree" >
 			<svg 
 			viewBox={(-svgTransformX-zoom) + " " + (-svgTransformY-zoom) + " " + zoom*2 + " " + zoom*2}
 			ref={svg}

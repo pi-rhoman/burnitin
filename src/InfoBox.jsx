@@ -48,24 +48,22 @@ function InfoBox({
 			topicAdded.then((fn) => fn());
 		}
 	}, [infoBoxRef])
-	useLayoutEffect(() => {
+	useEffect(() => {
 		// when the infobox goes away record it's state
-		return () => {
-			if (nameRef.current != null){
-				setName(nameRef.current.value)
-			}
-			if (difficultyRef.current != null) {
-				setDifficulty(Number(difficultyRef.current.value))
-			}
-			if (understandingRef.current != null) {
-				setUnderstanding(Number(understandingRef.current.value))
-			}
+		if (nameRef.current != null){
+			setName(nameRef.current.value)
 		}
-	}, [])
+		if (difficultyRef.current != null) {
+			setDifficulty(Number(difficultyRef.current.value))
+		}
+		if (understandingRef.current != null) {
+			setUnderstanding(Number(understandingRef.current.value))
+		}
+	}, [currentTopic])
 	
 	return (
 		<g  
-			transform={`rotate(${topic.x}, 0, 0) translate(0, ${-topic.y}) `}
+			transform={`rotateq(${topic.x}, 0, 0) translate(0, ${-topic.y}) `}
 			className="InfoBox"
 		> 
 

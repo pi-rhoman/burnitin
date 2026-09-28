@@ -1,0 +1,11 @@
+
+.Tree{
+	flex-grow: 1;
+	overflow: hidden;
+}
+
+svg {
+	position: relative;
+	width:100%;
+	height: 100%;
+}

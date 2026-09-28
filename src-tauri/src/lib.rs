@@ -6,6 +6,7 @@ use crate::subjects::Subjects;
 use crate::topic::Topic;
 use serde_json::json;
 use std::io;
+use std::str::FromStr;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_store::StoreExt;
@@ -137,6 +138,16 @@ fn get_subject(state: State<'_, Mutex<SubjectState>>, subject_id: &str) -> Resul
     Ok(subject.clone())
 }
 
+
+#[tauri::command]
+fn get_subject_name(state: State<'_, Mutex<SubjectState>>, subject_id: &str) -> Result<String, Error> {
+    let subjects = &mut state.lock()?.subjects;
+    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
+    let subject = subjects.get_subject(subject_uuid);
+    
+    Ok(subject.get_root().name.clone())
+}
+
 #[tauri::command]
 fn set_difficulty(
     app: AppHandle,
@@ -207,7 +218,7 @@ fn add_subtopic(
     let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
     let topic_uuid = Uuid::parse_str(id)?;
     let subject = subjects.get_subject_mut(subject_uuid);
-    let topic = subject.get_topic(topic_uuid)?.clone();
+    let topic = subject.get_topic_mut(topic_uuid)?.clone();
     let subtopic_uuid = subject.add_topic(
         Topic::new(topic.difficulty, topic.understanding, name.clone()),
         topic_uuid,
@@ -311,7 +322,8 @@ pub fn run() {
             set_understanding,
             set_name,
             undo,
-            redo
+            redo,
+            get_subject_name
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
