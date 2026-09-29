@@ -6,7 +6,6 @@ use crate::subjects::Subjects;
 use crate::topic::Topic;
 use serde_json::json;
 use std::io;
-use std::str::FromStr;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_store::StoreExt;
@@ -160,8 +159,12 @@ fn set_difficulty(
     let subjects = &mut state.subjects;
     let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
     let topic_uuid = Uuid::parse_str(id)?;
-    let subject = subjects.get_subject_mut(subject_uuid);
-    subject.set_difficulty(topic_uuid, difficulty)?;
+    subjects.set_difficulty(
+        subject_uuid,
+        topic_uuid,
+        difficulty
+    )?;
+    let subject = subjects.get_subject(subject_uuid);
     app.emit("subject-changed", subject.clone())?;
     state.save_subject(subject_uuid)?;
     Ok(())
@@ -179,8 +182,8 @@ fn set_understanding(
     let subjects = &mut state.subjects;
     let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
     let topic_uuid = Uuid::parse_str(id)?;
-    let subject = subjects.get_subject_mut(subject_uuid);
-    subject.set_understanding(topic_uuid, understanding)?;
+    subjects.set_understanding(subject_uuid, topic_uuid, understanding)?;
+    let subject = subjects.get_subject(subject_uuid);
     app.emit("subject-changed", subject.clone())?;
     state.save_subject(subject_uuid)?;
     Ok(())
@@ -198,8 +201,8 @@ fn set_name(
     let subjects = &mut state.subjects;
     let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
     let topic_uuid = Uuid::parse_str(id)?;
-    let subject = subjects.get_subject_mut(subject_uuid);
-    subject.set_name(topic_uuid, name)?;
+    subjects.set_name(subject_uuid, topic_uuid, name)?;
+    let subject = subjects.get_subject(subject_uuid);
     app.emit("subject-changed", subject.clone())?;
     state.save_subject(subject_uuid)?;
     Ok(())
@@ -217,12 +220,13 @@ fn add_subtopic(
     let subjects = &mut state.subjects;
     let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
     let topic_uuid = Uuid::parse_str(id)?;
-    let subject = subjects.get_subject_mut(subject_uuid);
-    let topic = subject.get_topic_mut(topic_uuid)?.clone();
-    let subtopic_uuid = subject.add_topic(
+    let topic = subjects.get_topic(subject_uuid, topic_uuid)?.clone();
+    let subtopic_uuid = subjects.add_subtopic(
+        subject_uuid,
         Topic::new(topic.difficulty, topic.understanding, name.clone()),
         topic_uuid,
     )?;
+    let subject = subjects.get_subject_mut(subject_uuid);
     app.emit("subject-changed", subject.clone())?;
     app.emit("topic-added", subtopic_uuid.clone())?;
     state.save_subject(subject_uuid)?;
@@ -240,8 +244,8 @@ fn remove_topic(
     let subjects = &mut state.subjects;
     let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
     let topic_uuid = Uuid::parse_str(id)?;
-    let subject = subjects.get_subject_mut(subject_uuid);
-    subject.remove_topic(topic_uuid)?;
+    subjects.remove_topic(subject_uuid, topic_uuid)?;
+    let subject = subjects.get_subject(subject_uuid);
     app.emit("subject-changed", subject.clone())?;
     state.save_subject(subject_uuid)?;
     Ok(())
@@ -272,15 +276,19 @@ fn move_topic(
 fn undo(
     app: AppHandle,
     state: State<'_, Mutex<SubjectState>>,
-    subject_id: &str,
 ) -> Result<(), Error> {
     let state = &mut state.lock()?;
     let subjects = &mut state.subjects;
-    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
-    let subject = subjects.get_subject_mut(subject_uuid);
-    subject.undo();
-    app.emit("subject-changed", subject.clone())?;
-    state.save_subject(subject_uuid)?;
+    let subject_id = subjects.undo()?;
+    match subject_id {
+        Some(subject_id) => {
+            app.emit("subject-changed", subjects.get_subject(subject_id))?;
+            let subject_uuid = subject_id;
+            state.save_subject(subject_uuid)?;
+        },
+        None => ()
+        
+    }
     Ok(())
 }
 
@@ -288,15 +296,21 @@ fn undo(
 fn redo(
     app: AppHandle,
     state: State<'_, Mutex<SubjectState>>,
-    subject_id: &str,
 ) -> Result<(), Error> {
     let state = &mut state.lock()?;
     let subjects = &mut state.subjects;
-    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
-    let subject = subjects.get_subject_mut(subject_uuid);
-    subject.redo();
-    app.emit("subject-changed", subject.clone())?;
-    state.save_subject(subject_uuid)?;
+    let subject_id = subjects.redo()?;
+
+    match subject_id {
+        Some(subject_id) => {
+            app.emit("subject-changed", subjects.get_subject(subject_id))?;
+            let subject_uuid = subject_id;
+            state.save_subject(subject_uuid)?;
+        },
+        None => ()
+        
+    }
+
     Ok(())
 }
 

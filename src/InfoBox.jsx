@@ -18,17 +18,16 @@ function InfoBox({
 	const infoBoxRef = useRef();
 
 	async function addSubtopic() {
-		console.log("topic added")
 		await invoke("add_subtopic", {subjectId: subject.id, id: topic.data.id, name:"new topic"});
 	}
 	async function deleteTopic() {
+		setCurrentTopic(subject)
 		await invoke("remove_topic", {subjectId: subject.id, id:topic.data.id})
 	}
 	async function setUnderstanding(newUnderstanding){
 		await invoke("set_understanding", {subjectId: subject.id, id: topic.data.id, understanding:newUnderstanding});
 	}
 	async function setDifficulty(newDifficulty){
-		console.log("setting difficulty", newDifficulty)
 		await invoke("set_difficulty", {subjectId: subject.id, id: topic.data.id, difficulty:newDifficulty});
 	}
 	async function setName(name) {
@@ -48,22 +47,24 @@ function InfoBox({
 			topicAdded.then((fn) => fn());
 		}
 	}, [infoBoxRef])
-	useEffect(() => {
+	useLayoutEffect(() => {
 		// when the infobox goes away record it's state
-		if (nameRef.current != null){
-			setName(nameRef.current.value)
+		return () => {
+			if (nameRef.current != null){
+				setName(nameRef.current.value)
+			}
+			if (difficultyRef.current != null) {
+				setDifficulty(Number(difficultyRef.current.value))
+			}
+			if (understandingRef.current != null) {
+				setUnderstanding(Number(understandingRef.current.value))
+			}
 		}
-		if (difficultyRef.current != null) {
-			setDifficulty(Number(difficultyRef.current.value))
-		}
-		if (understandingRef.current != null) {
-			setUnderstanding(Number(understandingRef.current.value))
-		}
-	}, [currentTopic])
+	}, [])
 	
 	return (
 		<g  
-			transform={`rotateq(${topic.x}, 0, 0) translate(0, ${-topic.y}) `}
+			transform={`rotate(${topic.x}, 0, 0) translate(0, ${-topic.y}) `}
 			className="InfoBox"
 		> 
 
