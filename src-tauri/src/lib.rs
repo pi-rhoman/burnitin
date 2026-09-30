@@ -2,7 +2,7 @@ mod subjects;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 mod topic;
 use crate::subjects::subject::{SubjectError, Subject};
-use crate::subjects::Subjects;
+use crate::subjects::{Subjects, SubjectsError};
 use crate::topic::Topic;
 use serde_json::json;
 use std::io;
@@ -19,6 +19,8 @@ enum Error {
     PoisonError(String),
     #[error("tauri error")]
     TauriError(String),
+    #[error(transparent)]
+    SubjectsError(#[from] SubjectsError),
     #[error(transparent)]
     SubjectError(#[from] SubjectError),
     #[error(transparent)]
@@ -87,7 +89,7 @@ impl SubjectState {
         let binding = subject_id.to_string();
         let urn = binding.as_str();
         let store = self.app.store("subjects.json")?;
-        store.set("subject_".to_owned() + urn, json!(self.subjects.get_subject(subject_id)));
+        store.set("subject_".to_owned() + urn, json!(self.subjects.get_subject(subject_id)?));
         store.close_resource();
         Ok(())
     }
@@ -133,18 +135,25 @@ fn get_subject(state: State<'_, Mutex<SubjectState>>, subject_id: &str) -> Resul
 
     let subjects = &mut state.lock()?.subjects;
     let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
-    let subject = subjects.get_subject(subject_uuid);
+    let subject = subjects.get_subject(subject_uuid)?;
     Ok(subject.clone())
 }
 
+#[tauri::command]
+fn get_ancestors(state: State<'_, Mutex<SubjectState>>, subject_id: &str, id: &str) -> Result<Vec<Uuid>, Error> {
+    let subjects = &mut state.lock()?.subjects;
+    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
+    let topic_uuid: Uuid = Uuid::parse_str(id)?;
+    Ok(subjects.get_ancestors(subject_uuid, topic_uuid)?)
+}
 
 #[tauri::command]
 fn get_subject_name(state: State<'_, Mutex<SubjectState>>, subject_id: &str) -> Result<String, Error> {
     let subjects = &mut state.lock()?.subjects;
     let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
-    let subject = subjects.get_subject(subject_uuid);
+    let name = subjects.get_subject_name(subject_uuid)?;
     
-    Ok(subject.get_root().name.clone())
+    Ok(name)
 }
 
 #[tauri::command]
@@ -164,7 +173,7 @@ fn set_difficulty(
         topic_uuid,
         difficulty
     )?;
-    let subject = subjects.get_subject(subject_uuid);
+    let subject = subjects.get_subject(subject_uuid)?;
     app.emit("subject-changed", subject.clone())?;
     state.save_subject(subject_uuid)?;
     Ok(())
@@ -183,7 +192,7 @@ fn set_understanding(
     let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
     let topic_uuid = Uuid::parse_str(id)?;
     subjects.set_understanding(subject_uuid, topic_uuid, understanding)?;
-    let subject = subjects.get_subject(subject_uuid);
+    let subject = subjects.get_subject(subject_uuid)?;
     app.emit("subject-changed", subject.clone())?;
     state.save_subject(subject_uuid)?;
     Ok(())
@@ -202,7 +211,7 @@ fn set_name(
     let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
     let topic_uuid = Uuid::parse_str(id)?;
     subjects.set_name(subject_uuid, topic_uuid, name)?;
-    let subject = subjects.get_subject(subject_uuid);
+    let subject = subjects.get_subject(subject_uuid)?;
     app.emit("subject-changed", subject.clone())?;
     state.save_subject(subject_uuid)?;
     Ok(())
@@ -226,7 +235,7 @@ fn add_subtopic(
         Topic::new(topic.difficulty, topic.understanding, name.clone()),
         topic_uuid,
     )?;
-    let subject = subjects.get_subject_mut(subject_uuid);
+    let subject = subjects.get_subject_mut(subject_uuid)?;
     app.emit("subject-changed", subject.clone())?;
     app.emit("topic-added", subtopic_uuid.clone())?;
     state.save_subject(subject_uuid)?;
@@ -245,7 +254,7 @@ fn remove_topic(
     let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
     let topic_uuid = Uuid::parse_str(id)?;
     subjects.remove_topic(subject_uuid, topic_uuid)?;
-    let subject = subjects.get_subject(subject_uuid);
+    let subject = subjects.get_subject(subject_uuid)?;
     app.emit("subject-changed", subject.clone())?;
     state.save_subject(subject_uuid)?;
     Ok(())
@@ -265,7 +274,7 @@ fn move_topic(
     let topic_uuid = Uuid::parse_str(id)?;
     let new_parent_uuid = Uuid::parse_str(new_parent_id)?;
 
-    let subject = subjects.get_subject_mut(subject_uuid);
+    let subject = subjects.get_subject_mut(subject_uuid)?;
     subject.move_topic(topic_uuid, new_parent_uuid)?;
     app.emit("subject-changed", subject.clone())?;
     state.save_subject(subject_uuid)?;
@@ -282,7 +291,7 @@ fn undo(
     let subject_id = subjects.undo()?;
     match subject_id {
         Some(subject_id) => {
-            app.emit("subject-changed", subjects.get_subject(subject_id))?;
+            app.emit("subject-changed", subjects.get_subject(subject_id)?)?;
             let subject_uuid = subject_id;
             state.save_subject(subject_uuid)?;
         },
@@ -303,7 +312,7 @@ fn redo(
 
     match subject_id {
         Some(subject_id) => {
-            app.emit("subject-changed", subjects.get_subject(subject_id))?;
+            app.emit("subject-changed", subjects.get_subject(subject_id)?)?;
             let subject_uuid = subject_id;
             state.save_subject(subject_uuid)?;
         },
@@ -337,7 +346,8 @@ pub fn run() {
             set_name,
             undo,
             redo,
-            get_subject_name
+            get_subject_name,
+            get_ancestors
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

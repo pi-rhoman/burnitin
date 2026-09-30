@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 
 use self::SubjectError::ActionNotPermitted;
 use crate::topic::{Topic, TopicDTO};
-use petgraph::graph::NodeIndex;
+use petgraph::graph::{Node, NodeIndex};
 use petgraph::stable_graph::{Neighbors, StableGraph};
 use petgraph::visit::EdgeRef;
 use petgraph::Directed;
@@ -194,7 +194,8 @@ impl Subject {
             .ok_or(SubjectError::NoNodeFound(*topic_id))
     }
 
-    pub fn get_topic_mut(&mut self, topic_id: Uuid) -> Result<&mut Topic, SubjectError> {
+
+    pub(super) fn get_topic_mut(&mut self, topic_id: Uuid) -> Result<&mut Topic, SubjectError> {
         let topic_index = self.get_topic_index(&topic_id)?;
         Ok(self
             .topics
@@ -202,7 +203,7 @@ impl Subject {
             .expect("failed to maintain topic_indices correctly"))
     }
 
-    pub fn get_topic(&self, topic_id: Uuid) -> Result<&Topic, SubjectError> {
+    pub(super) fn get_topic(&self, topic_id: Uuid) -> Result<&Topic, SubjectError> {
         let topic_index = self.get_topic_index(&topic_id)?;
         Ok(self
             .topics
@@ -210,7 +211,7 @@ impl Subject {
             .expect("failed to maintain topic_indices correctly"))
     }
 
-    pub fn get_root(&self) -> &Topic {
+    pub(super) fn get_root(&self) -> &Topic {
         self
             .topics
             .node_weight(self.root_index)
@@ -225,10 +226,24 @@ impl Subject {
         self.topics.neighbors_directed(topic, Outgoing)
     }
 
-    fn get_descendants(&self, topic: NodeIndex) -> Box<dyn Iterator<Item = NodeIndex> + '_> {
+    fn get_descendants_by_index(&self, topic_index: NodeIndex) -> Box<dyn Iterator<Item = NodeIndex> + '_> {
         Box::new(
-            self.get_children(topic)
-                .flat_map(move |c| std::iter::once(c).chain(self.get_descendants(c))),
+            self.get_children(topic_index)
+                .flat_map(move |c| std::iter::once(c).chain(self.get_descendants_by_index(c))),
+        )
+    }
+
+    pub(super) fn get_ancestors(&self, topic_id: Uuid) ->  Result<impl Iterator<Item = Uuid> + '_, SubjectError> {
+        Ok(self.get_ancestors_by_index(self.get_topic_index(&topic_id)?).map(|ind| self.topics.node_weight(ind).unwrap().id))
+    }
+
+    fn get_ancestors_by_index(&self, topic_index: NodeIndex) -> Box<dyn Iterator<Item = NodeIndex> + '_> {
+        if self.get_parent(topic_index).is_none() {
+            return Box::new(std::iter::empty());
+        }
+
+        Box::new(
+            std::iter::once(topic_index).chain(self.get_ancestors_by_index(self.get_parent(topic_index).unwrap()))
         )
     }
 
@@ -255,7 +270,7 @@ impl Subject {
         Ok((topic.id, action))
     }
 
-    pub fn add_topic_dto(&mut self, topic_dto: TopicDTO, parent_id: Uuid) -> Result<(), SubjectError>{
+    pub(super) fn add_topic_dto(&mut self, topic_dto: TopicDTO, parent_id: Uuid) -> Result<(), SubjectError>{
         let parent_index = self.get_topic_index(&parent_id)?;
         self._add_topic_dto(topic_dto, parent_index);
         Ok(())
@@ -320,7 +335,7 @@ impl Subject {
         if topic_index == new_parent_index {
             return Err(ActionNotPermitted("move topic to itself".to_string()));
         } else if self
-            .get_descendants(topic_index)
+            .get_descendants_by_index(topic_index)
             .find(|x| *x == new_parent_index)
             .is_some()
         {
