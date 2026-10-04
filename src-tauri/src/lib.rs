@@ -274,8 +274,10 @@ fn move_topic(
     let topic_uuid = Uuid::parse_str(id)?;
     let new_parent_uuid = Uuid::parse_str(new_parent_id)?;
 
-    let subject = subjects.get_subject_mut(subject_uuid)?;
-    subject.move_topic(topic_uuid, new_parent_uuid)?;
+    // let subject = subjects.get_subject_mut(subject_uuid)?;
+    // subject.move_topic(topic_uuid, new_parent_uuid)?;
+    subjects.move_topic(subject_uuid, topic_uuid, new_parent_uuid)?;
+    let subject = subjects.get_subject(subject_uuid)?;
     app.emit("subject-changed", subject.clone())?;
     state.save_subject(subject_uuid)?;
     Ok(())

@@ -31,7 +31,7 @@ function Toolbar(){
 	}, [])
 
     useEffect(() => {
-        if (selectRef.current != null) {
+        if (selectRef.current != null && subjects.length > 0) {
             handleSubjectSelected(selectRef.current.value)
         }
     }, [subjects])

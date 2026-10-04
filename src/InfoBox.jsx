@@ -1,17 +1,20 @@
-import { useRef, useEffect, useContext, useLayoutEffect, useState } from "react"
+import { useRef, useEffect, useContext, useLayoutEffect, useState, Children } from "react"
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { SubjectContext, CurrentTopicContext } from "./App";
+import { movingTopicContext } from "./Tree";
 import AttributeSetter from "./AttributeSetter";
 import "./Infobox.css"
 import closeImage from "./assets/close-x.svg"
 import addSubtopicImage from "./assets/add-subtopic.svg"
 import deleteImage from "./assets/delete.svg"
+import moveImage from "./assets/move.svg"
 function InfoBox({
 	topic
 }){
-	const { subject } = useContext(SubjectContext)
+	const { subject, setSubject } = useContext(SubjectContext)
 	const { currentTopic, setCurrentTopic } = useContext(CurrentTopicContext)
+	const { movingTopic, setMovingTopic } = useContext(movingTopicContext)
 	const nameRef = useRef();
 	const difficultyRef = useRef();
 	const understandingRef = useRef();
@@ -21,18 +24,30 @@ function InfoBox({
 		await invoke("add_subtopic", {subjectId: subject.id, id: topic.data.id, name:"new topic"});
 	}
 	async function deleteTopic() {
-		setCurrentTopic(subject)
+		setCurrentTopic(subject.root)
 		await invoke("remove_topic", {subjectId: subject.id, id:topic.data.id})
 	}
 	async function setUnderstanding(newUnderstanding){
-		await invoke("set_understanding", {subjectId: subject.id, id: topic.data.id, understanding:newUnderstanding});
+		if (newUnderstanding != topic.data.understanding) {
+			await invoke("set_understanding", {subjectId: subject.id, id: topic.data.id, understanding:newUnderstanding});
+		}
 	}
 	async function setDifficulty(newDifficulty){
-		await invoke("set_difficulty", {subjectId: subject.id, id: topic.data.id, difficulty:newDifficulty});
+		if (newDifficulty != topic.data.difficulty){
+			await invoke("set_difficulty", {subjectId: subject.id, id: topic.data.id, difficulty:newDifficulty});
+		}
 	}
 	async function setName(name) {
-		await invoke("set_name", {subjectId: subject.id, id: topic.data.id, name:name});
+		if (name != topic.data.name) {
+			await invoke("set_name", {subjectId: subject.id, id: topic.data.id, name:name});
+		}
 	}
+
+	function moveTopic(){
+		setMovingTopic(currentTopic)
+		setCurrentTopic(null)
+	}
+
 
 	function close() {
 		setCurrentTopic(null)
@@ -42,25 +57,54 @@ function InfoBox({
 		const topicAdded = listen("topic-added", (event) => {
 			setCurrentTopic(event.payload);
 		})
-		
-		return () => {
-			topicAdded.then((fn) => fn());
+
+		function handleNameChanged(e) {
+			setName(e.target.value)
 		}
-	}, [infoBoxRef])
-	useLayoutEffect(() => {
-		// when the infobox goes away record it's state
+
+		if (nameRef.current != null){
+			nameRef.current.addEventListener("change", handleNameChanged)
+		}
+		function handleDifficultyChanged(e) {
+			setDifficulty(Number(e.target.value))
+		}
+
+		if (difficultyRef.current != null){
+			difficultyRef.current.addEventListener("change", handleDifficultyChanged)
+		}
+
+		function handleUnderstandingChanged(e) {
+			setUnderstanding(Number(e.target.value))
+		}
+
+		if (understandingRef.current != null){
+			understandingRef.current.addEventListener("change", handleUnderstandingChanged)
+		}
 		return () => {
-			if (nameRef.current != null){
-				setName(nameRef.current.value)
+			if (nameRef.current != null) {
+				nameRef.current.removeEventListener("change", handleNameChanged)
 			}
 			if (difficultyRef.current != null) {
-				setDifficulty(Number(difficultyRef.current.value))
+				difficultyRef.current.removeEventListener("change", handleDifficultyChanged)
 			}
 			if (understandingRef.current != null) {
-				setUnderstanding(Number(understandingRef.current.value))
+				understandingRef.current.removeEventListener("change", handleUnderstandingChanged)
 			}
+			topicAdded.then((fn) => fn());
 		}
 	}, [])
+	useLayoutEffect(() => {
+		// when the infobox goes away record it's state
+		if (nameRef.current != null){
+			setName(nameRef.current.value)
+		}
+		if (difficultyRef.current != null) {
+			setDifficulty(Number(difficultyRef.current.value))
+		}
+		if (understandingRef.current != null) {
+			setUnderstanding(Number(understandingRef.current.value))
+		}
+	}, [currentTopic])
 	
 	return (
 		<g  
@@ -96,7 +140,7 @@ function InfoBox({
 								<input type={"text"} ref={nameRef} defaultValue={topic.data.name} id="name"/>
 							</section>
 							{topic.data.subtopics.length==0?
-							<AttributeSetter 
+							<AttributeSetter
 								ref={difficultyRef} 
 								defaultValue={topic.data.difficulty} 
 								name={"Difficulty"}
@@ -119,6 +163,10 @@ function InfoBox({
 									<img src={deleteImage}/>
 									<p>delete topic</p>
 								</button>			
+								<button type={"button"} onClick={moveTopic} id="MoveTopic">
+									<img src={moveImage}/>
+									<p>move topic</p>
+								</button>
 							</section>
 						</div>
 				</foreignObject>

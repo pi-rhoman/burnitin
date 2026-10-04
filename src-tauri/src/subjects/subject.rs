@@ -48,12 +48,13 @@ pub(super) enum Action {
         name: String,
         original_name: String,
     },
-    // MoveTopic {
-    //     subject_id: Uuid,
-    //     topic_index: NodeIndex,
-    //     parent_index: NodeIndex,
-    //     original_parent_index: NodeIndex,
-    // },
+    MoveTopic {
+        subject_id: Uuid,
+        topic_id: Uuid,
+        parent_id: Uuid,
+        original_parent_id: Uuid,
+    
+    },
 }
 #[derive(Clone)]
 pub struct Subject {
@@ -234,16 +235,24 @@ impl Subject {
     }
 
     pub(super) fn get_ancestors(&self, topic_id: Uuid) ->  Result<impl Iterator<Item = Uuid> + '_, SubjectError> {
-        Ok(self.get_ancestors_by_index(self.get_topic_index(&topic_id)?).map(|ind| self.topics.node_weight(ind).unwrap().id))
+        let ret = self.get_ancestors_by_index(self.get_topic_index(&topic_id)?)
+            .map(|ind| {
+                self.topics.node_weight(ind).unwrap().id
+            });
+        return Ok(ret)
     }
-
     fn get_ancestors_by_index(&self, topic_index: NodeIndex) -> Box<dyn Iterator<Item = NodeIndex> + '_> {
+        let mut ancestors = self._get_ancestors_by_index(topic_index);
+        ancestors.next();
+        ancestors
+    }
+    fn _get_ancestors_by_index(&self, topic_index: NodeIndex) -> Box<dyn Iterator<Item = NodeIndex> + '_> {
         if self.get_parent(topic_index).is_none() {
-            return Box::new(std::iter::empty());
+            return Box::new(std::iter::once(topic_index));
         }
 
         Box::new(
-            std::iter::once(topic_index).chain(self.get_ancestors_by_index(self.get_parent(topic_index).unwrap()))
+            std::iter::once(topic_index).chain(self._get_ancestors_by_index(self.get_parent(topic_index).unwrap()))
         )
     }
 
@@ -319,18 +328,10 @@ impl Subject {
         return self.topics.remove_node(topic_index).unwrap();
     }
 
-    pub fn move_topic(&mut self, topic_id: Uuid, new_parent_id: Uuid) -> Result<(), SubjectError> {
+    pub(super) fn move_topic(&mut self, topic_id: Uuid, new_parent_id: Uuid) -> Result<Option<Action>, SubjectError> {
         let topic_index = self.get_topic_index(&topic_id)?;
         let new_parent_index = self.get_topic_index(&new_parent_id)?;
-        self._move_topic(topic_index, new_parent_index, true)
-    }
-
-    fn _move_topic(
-        &mut self,
-        topic_index: NodeIndex,
-        new_parent_index: NodeIndex,
-        record: bool,
-    ) -> Result<(), SubjectError> {
+        
         // check if parent is subtopic of node
         if topic_index == new_parent_index {
             return Err(ActionNotPermitted("move topic to itself".to_string()));
@@ -345,13 +346,13 @@ impl Subject {
         }
         // we can safely unwrap here because we've already checked new_parent is not a descendant of topic
         let parent_index = self.get_parent(topic_index).unwrap();
-        if record {
-            // self.record_action(Action::MoveTopic {
-            //     topic_index,
-            //     parent_index: new_parent_index,
-            //     original_parent_index: parent_index,
-            // });
-        }
+        let original_parent_id = self.topics.node_weight(parent_index).unwrap().id;
+        let action = Action::MoveTopic {
+                subject_id: self.get_id(),
+                topic_id,
+                parent_id: new_parent_id,
+                original_parent_id,
+            };
         let parent_edge = self
             .topics
             .edges_connecting(parent_index, topic_index)
@@ -359,7 +360,7 @@ impl Subject {
             .unwrap();
         self.topics.remove_edge(parent_edge.id());
         self.topics.add_edge(new_parent_index, topic_index, ());
-        Ok(())
+        if new_parent_id == original_parent_id {Ok(None)} else {Ok(Some(action))}
     }
 
     fn update_attributes(&mut self, topic_index: NodeIndex) {

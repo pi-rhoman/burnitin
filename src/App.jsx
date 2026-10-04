@@ -10,7 +10,6 @@ function App() {
 	const [subject, setSubject] = useState(null);
 	const [currentTopic, setCurrentTopic] = useState(null);
 
-
 	useEffect(() => {
 		const subjectCreated= listen("subject-created", (event) => {
 			setSubject(event.payload);

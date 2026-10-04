@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useCallback } from "react";
 import "./AttributeSetter.css"
 function AttributeSetter({
     ref,
@@ -12,12 +12,12 @@ function AttributeSetter({
         slider.style.setProperty("--progress", percent + "%")
     }
 
+
     useEffect(() => {
         if (ref.current != null){
-            ref.current.value = defaultValue
             updateProgress(ref.current)
         }
-    }, [ref]);
+    }, []);
 
     return (
         <section className="AttributeSetter">
@@ -27,14 +27,14 @@ function AttributeSetter({
                     return <p key={index}>{setting}</p>
                 })}
             </div>
-            <input 
+            <input
                 type={"range"} 
                 ref={ref} 
                 min="1" 
                 max="99" 
                 defaultValue={defaultValue} 
                 id={name}
-                onInput={(e) => {updateProgress(e.target)}}
+                onInput ={(e) => {updateProgress(e.target)}}
                 />
         </section>
     )

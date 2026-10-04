@@ -53,11 +53,11 @@
     }
 
     input[type="range"]#Understanding::-webkit-slider-runnable-track {
-        background-image: linear-gradient(90deg, red, green);
+        background-image: linear-gradient(90deg, red, rgb(255, 255, 0), green);
     }
 
     input[type="range"]#Understanding::-moz-range-track {
-        background-image: linear-gradient(90deg, red, green);
+        background-image: linear-gradient(90deg, red, rgb(255, 255, 0), green);
     }
 
     input[type="range"]#Difficulty::-webkit-slider-runnable-track{

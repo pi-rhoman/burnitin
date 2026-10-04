@@ -121,15 +121,16 @@ impl Subjects {
                 subject.set_name(topic_id, original_name)?;
                 Ok(Some(subject.get_id()))
             }
-            // Some(Action::MoveTopic {
-            //     subject_id,
-            //     topic_index,
-            //     parent_index: _,
-            //     original_parent_index,
-            // }) => {
-            //     let subject = self.get_subject_mut(subject_id);
-            //     let _ = subject.move_topic(topic_index, original_parent_index, false);
-            // }
+            Some(Action::MoveTopic {
+                subject_id,
+                topic_id,
+                parent_id: _,
+                original_parent_id,
+            }) => {
+                let subject = self.get_subject_mut(subject_id)?;
+                let _ = subject.move_topic(topic_id, original_parent_id)?;
+                Ok(Some(subject.get_id()))
+            }
             None => Ok(None),
         }
     }
@@ -191,15 +192,16 @@ impl Subjects {
                 subject.set_name(topic_id, name.clone())?;
                 Ok(Some(subject.get_id()))
             }
-            // Some(Action::MoveTopic {
-            //     subject_id,
-            //     topic_index,
-            //     parent_index,
-            //     original_parent_index: _,
-            // }) => {
-            //     let subject = self.get_subject_mut(subject_id);
-            //     let _ = subject.move_topic(topic_index, parent_index, false);
-            // }
+            Some(Action::MoveTopic {
+                subject_id,
+                topic_id,
+                parent_id,
+                original_parent_id: _,
+            }) => {
+                let subject = self.get_subject_mut(subject_id)?;
+                let _ = subject.move_topic(topic_id, parent_id)?;
+                Ok(Some(subject.get_id()))
+            }
             None => Ok(None),
         }?;
         match action.clone() {
@@ -301,6 +303,18 @@ impl Subjects {
     ) -> Result<(), SubjectsError> {
         let subject = self.get_subject_mut(subject_id)?;
         let Some(action) = subject.set_name(topic_id, name)? else {return Ok(())};
+        self.record_action(action);
+        Ok(())
+    }
+
+    pub fn move_topic(
+        &mut self,
+        subject_id: Uuid,
+        topic_id: Uuid,
+        new_parent_id: Uuid
+    ) -> Result<(), SubjectsError> {
+        let subject = self.get_subject_mut(subject_id)?;
+        let Some(action) = subject.move_topic(topic_id, new_parent_id)? else {return Ok(())};
         self.record_action(action);
         Ok(())
     }
