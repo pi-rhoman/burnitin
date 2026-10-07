@@ -162,11 +162,14 @@ function InfoBox({
 								<button type={"button"} onClick={deleteTopic} id="DeleteTopic">
 									<img src={deleteImage}/>
 									<p>delete topic</p>
-								</button>			
+								</button>
+
+								{topic.data.id !== subject.root.id?
 								<button type={"button"} onClick={moveTopic} id="MoveTopic">
 									<img src={moveImage}/>
 									<p>move topic</p>
-								</button>
+								</button>:null
+								}
 							</section>
 						</div>
 				</foreignObject>

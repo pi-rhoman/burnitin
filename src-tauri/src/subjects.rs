@@ -1,6 +1,4 @@
-use core::error;
-
-use crate::subjects::subject::{Subject, SubjectError, Action};
+use crate::subjects::subject::{Subject, SubjectError, SubjectActionKind, SubjectAction};
 use crate::topic::{Topic};
 use uuid::Uuid;
 
@@ -9,8 +7,14 @@ pub mod subject;
 
 pub struct Subjects {
     subjects: Vec<Subject>,
-    actions: Vec<Action>,
-    undos: Vec<Action>,
+    actions: Vec<SubjectsAction>,
+    undos: Vec<SubjectsAction>,
+}
+
+#[derive(Debug, Clone)]
+pub enum SubjectsAction {
+    SubjectAction(SubjectAction),
+    DeleteSubject(Uuid),
 }
 
 impl Default for Subjects {
@@ -45,6 +49,19 @@ impl Subjects {
         self.get_subject_mut(id).unwrap()
     }
 
+    pub fn delete_subject(&mut self, subject_id: Uuid) -> Result<(), SubjectsError>{
+        let subject = self.get_subject_mut(subject_id)?;
+        subject.delete();
+        self.record_action(SubjectsAction::DeleteSubject(subject_id));
+        Ok(())
+    }
+
+    pub fn undelete_subject(&mut self, subject_id: Uuid) -> Result<(), SubjectsError>{
+        let subject = self.get_subject_mut(subject_id)?;
+        subject.undelete();
+        Ok(())
+    }
+
     pub fn get_subject_mut(&mut self, id: Uuid) -> Result<&mut Subject, SubjectsError> {
         self.subjects.iter_mut().find(|s| s.get_id() == id).ok_or(SubjectsError::NoSubjectFound(id))
     }
@@ -56,13 +73,14 @@ impl Subjects {
 
     pub fn get_ids(&self) -> Vec<Uuid> {
         self.subjects.iter()
+            .filter(|s| !s.is_deleted())
             .map(|s| s.get_id())
             .collect()
     }
 
-    pub fn undo(&mut self) -> Result<Option<Uuid>, SubjectsError> {
+    pub fn undo(&mut self) -> Result<Option<SubjectsAction>, SubjectsError> {
         // undo the last action made
-        // returns the ID of the subject on which that action was taken
+        // returns the action that was taken
         // returns None if no action has been taken this session or if all actions have been undone
 
         let action = self.actions.pop();
@@ -70,152 +88,157 @@ impl Subjects {
             Some(action) => self.undos.push(action),
             None => (),
         }
-        match action {
-            Some(Action::RemoveTopic {
-                subject_id,
-                topic_id: _,
-                topic_dto,
-                parent_id,
-            }) => {
-                let subject = self.get_subject_mut(subject_id)?;
-                let _ = subject.add_topic_dto(topic_dto, parent_id);
-                Ok(Some(subject.get_id()))
+        match action.clone() {
+            None => {},
+            Some(SubjectsAction::DeleteSubject(subject_id)) => {
+                self.undelete_subject(subject_id)?;
             }
-            Some(Action::AddSubtopic {
-                subject_id,
-                topic: _,
-                parent_id: _,
-                topic_id,
-            }) => {
-                let subject = self.get_subject_mut(subject_id)?;
-                subject.remove_topic(topic_id)?;
-                Ok(Some(subject.get_id()))
-            }
-            Some(Action::SetDifficulty {
-                subject_id,
-                topic_id,
-                difficulty: _,
-                original_difficulty,
-            }) => {
-                let subject = self.get_subject_mut(subject_id)?;
-                subject.set_difficulty(topic_id, original_difficulty)?;
-                Ok(Some(subject.get_id()))
-            }
-            Some(Action::SetUnderstanding {
-                subject_id,
-                topic_id,
-                understanding: _,
-                original_understanding,
-            }) => {
-                let subject = self.get_subject_mut(subject_id)?;
-                subject.set_understanding(topic_id, original_understanding)?;
-                Ok(Some(subject.get_id()))
-            }
-            Some(Action::SetName {
-                subject_id,
-                topic_id,
-                name: _,
-                original_name,
-            }) => {
-                let subject = self.get_subject_mut(subject_id)?;
-                subject.set_name(topic_id, original_name)?;
-                Ok(Some(subject.get_id()))
-            }
-            Some(Action::MoveTopic {
-                subject_id,
-                topic_id,
-                parent_id: _,
-                original_parent_id,
-            }) => {
-                let subject = self.get_subject_mut(subject_id)?;
-                let _ = subject.move_topic(topic_id, original_parent_id)?;
-                Ok(Some(subject.get_id()))
-            }
-            None => Ok(None),
-        }
+            Some(SubjectsAction::SubjectAction(subject_action)) => {
+                let subject_id = subject_action.subject_id;
+                match subject_action.kind.clone() {
+                    SubjectActionKind::RemoveTopic {
+                        topic_id: _,
+                        topic_dto,
+                        parent_id,
+                    } => {
+                        let subject = self.get_subject_mut(subject_id)?;
+                        let _ = subject.add_topic_dto(topic_dto, parent_id);
+                    },
+                    SubjectActionKind::AddSubtopic {
+                        topic: _,
+                        parent_id: _,
+                        topic_id,
+                    } => {
+                        let subject = self.get_subject_mut(subject_id)?;
+                        subject.remove_topic(topic_id)?;
+                    }
+                    SubjectActionKind::SetDifficulty {
+                        topic_id,
+                        difficulty: _,
+                        original_difficulty,
+                    } => {
+                        let subject = self.get_subject_mut(subject_id)?;
+                        subject.set_difficulty(topic_id, original_difficulty)?;
+                    }
+                    SubjectActionKind::SetUnderstanding {
+                        topic_id,
+                        understanding: _,
+                        original_understanding,
+                    } => {
+                        let subject = self.get_subject_mut(subject_id)?;
+                        subject.set_understanding(topic_id, original_understanding)?;
+                    }
+                    SubjectActionKind::SetName {
+                        topic_id,
+                        name: _,
+                        original_name,
+                    } => {
+                        let subject = self.get_subject_mut(subject_id)?;
+                        subject.set_name(topic_id, original_name)?;
+                    }
+                    SubjectActionKind::MoveTopic {
+                        topic_id,
+                        parent_id: _,
+                        original_parent_id,
+                    } => {
+                        let subject = self.get_subject_mut(subject_id)?;
+                        let _ = subject.move_topic(topic_id, original_parent_id)?;
+                    }
+
+                }
+            },
+        };
+
+        Ok(action)
     }
 
-    pub fn redo(&mut self) -> Result<Option<Uuid>, SubjectsError>{
+    pub fn redo(&mut self) -> Result<Option<SubjectsAction>, SubjectsError>{
         // redo the last action that was undone on the graph
         // returns None if no action has been undone since the last action was taken
         // returns the id of the subject that action was taken on
 
         let action = self.undos.pop();
-        let subject_option = match action {
-            Some(Action::RemoveTopic {
-                subject_id,
-                ref topic_id,
-                topic_dto: _,
-                parent_id: _,
-            }) => {
-                let subject = self.get_subject_mut(subject_id)?;
-                subject.remove_topic(*topic_id)?;
-                Ok::<Option<Uuid>, SubjectsError>(Some(subject.get_id()))
+        match action.clone() {
+            None => {},
+            Some(SubjectsAction::DeleteSubject(subject_id)) => {
+                self.delete_subject(subject_id)?;
             }
-            Some(Action::AddSubtopic {
-                subject_id,
-                ref topic,
-                parent_id: parent_index,
-                topic_id: _,
-            }) => {
-                let subject = self.get_subject_mut(subject_id)?;
-                subject.add_subtopic(topic.clone(), parent_index)?;
-                Ok(Some(subject.get_id()))
+            Some(SubjectsAction::SubjectAction(subject_action)) => {
+                let subject_id = subject_action.subject_id;
+                match subject_action.kind {
+                    SubjectActionKind::RemoveTopic {
+                        ref topic_id,
+                        topic_dto: _,
+                        parent_id: _,
+                    } => {
+                        let subject = self.get_subject_mut(subject_id)?;
+                        subject.remove_topic(*topic_id)?;
+                    }
+                    SubjectActionKind::AddSubtopic {
+                        ref topic,
+                        parent_id: parent_index,
+                        topic_id: _,
+                    } => {
+                        let subject = self.get_subject_mut(subject_id)?;
+                        subject.add_subtopic(topic.clone(), parent_index)?;
+                    }
+                    SubjectActionKind::SetDifficulty {
+                        topic_id: topic_index,
+                        difficulty,
+                        original_difficulty: _,
+                    } => {
+                        let subject = self.get_subject_mut(subject_id)?;
+                        subject.set_difficulty(topic_index, difficulty)?;
+                    }
+                    SubjectActionKind::SetUnderstanding {
+                        topic_id,
+                        understanding,
+                        original_understanding: _,
+                    } => {
+                        let subject = self.get_subject_mut(subject_id)?;
+                        subject.set_understanding(topic_id, understanding)?;
+                    }
+                    SubjectActionKind::SetName {
+                        topic_id,
+                        ref name,
+                        original_name: _,
+                    } => {
+                        let subject = self.get_subject_mut(subject_id)?;
+                        subject.set_name(topic_id, name.clone())?;
+                    }
+                    SubjectActionKind::MoveTopic {
+                        topic_id,
+                        parent_id,
+                        original_parent_id: _,
+                    } => {
+                        let subject = self.get_subject_mut(subject_id)?;
+                        let _ = subject.move_topic(topic_id, parent_id)?;
+                    }
+                    
+                }
+
             }
-            Some(Action::SetDifficulty {
-                subject_id,
-                topic_id: topic_index,
-                difficulty,
-                original_difficulty: _,
-            }) => {
-                let subject = self.get_subject_mut(subject_id)?;
-                subject.set_difficulty(topic_index, difficulty)?;
-                Ok(Some(subject.get_id()))
-            }
-            Some(Action::SetUnderstanding {
-                subject_id,
-                topic_id,
-                understanding,
-                original_understanding: _,
-            }) => {
-                let subject = self.get_subject_mut(subject_id)?;
-                subject.set_understanding(topic_id, understanding)?;
-                Ok(Some(subject.get_id()))
-            }
-            Some(Action::SetName {
-                subject_id,
-                topic_id,
-                ref name,
-                original_name: _,
-            }) => {
-                let subject = self.get_subject_mut(subject_id)?;
-                subject.set_name(topic_id, name.clone())?;
-                Ok(Some(subject.get_id()))
-            }
-            Some(Action::MoveTopic {
-                subject_id,
-                topic_id,
-                parent_id,
-                original_parent_id: _,
-            }) => {
-                let subject = self.get_subject_mut(subject_id)?;
-                let _ = subject.move_topic(topic_id, parent_id)?;
-                Ok(Some(subject.get_id()))
-            }
-            None => Ok(None),
-        }?;
+        };
         match action.clone() {
             Some(action) => self.actions.push(action),
             None => (),
         };
-        Ok(subject_option)
+        Ok(action)
         
     }
 
-    fn record_action(&mut self, action: Action) {
-        
+    fn record_action(&mut self, action: SubjectsAction) {
         self.actions.push(action);
         self.undos.clear();
+
+    }
+
+    fn record_subject_action(&mut self, subject_id: Uuid, kind: SubjectActionKind) {
+        let action = SubjectAction {
+            subject_id,
+            kind
+        };
+        self.record_action(SubjectsAction::SubjectAction(action));
     }
 
     pub fn get_topic(
@@ -256,7 +279,7 @@ impl Subjects {
         // record the action taken
         let subject= self.get_subject_mut(subject_id)?;
         let (topic_id, action) = subject.add_subtopic(topic.clone(), parent_id)?; 
-        self.record_action(action);
+        self.record_subject_action(subject_id, action);
         Ok(topic_id)
     }
 
@@ -267,7 +290,7 @@ impl Subjects {
     ) -> Result<Uuid, SubjectsError>{
         let subject= self.get_subject_mut(subject_id)?;
         let action = subject.remove_topic(topic_id)?;
-        self.record_action(action);
+        self.record_subject_action(subject_id, action);
         Ok(topic_id)
     }
 
@@ -279,7 +302,7 @@ impl Subjects {
     ) -> Result<(), SubjectsError>{
         let subject = self.get_subject_mut(subject_id)?;
         let Some(action) = subject.set_difficulty(topic_id, difficulty)? else {return Ok(())};
-        self.record_action(action);
+        self.record_subject_action(subject_id, action);
         Ok(())
     }
 
@@ -291,7 +314,7 @@ impl Subjects {
     ) -> Result<(), SubjectsError> {
         let subject = self.get_subject_mut(subject_id)?;
         let Some(action )= subject.set_understanding(topic_id, understanding)? else {return Ok(())};
-        self.record_action(action);
+        self.record_subject_action(subject_id, action);
         Ok(())
     }
 
@@ -303,7 +326,7 @@ impl Subjects {
     ) -> Result<(), SubjectsError> {
         let subject = self.get_subject_mut(subject_id)?;
         let Some(action) = subject.set_name(topic_id, name)? else {return Ok(())};
-        self.record_action(action);
+        self.record_subject_action(subject_id, action);
         Ok(())
     }
 
@@ -315,7 +338,7 @@ impl Subjects {
     ) -> Result<(), SubjectsError> {
         let subject = self.get_subject_mut(subject_id)?;
         let Some(action) = subject.move_topic(topic_id, new_parent_id)? else {return Ok(())};
-        self.record_action(action);
+        self.record_subject_action(subject_id, action);
         Ok(())
     }
 }

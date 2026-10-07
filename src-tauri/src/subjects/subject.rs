@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 
 use self::SubjectError::ActionNotPermitted;
 use crate::topic::{Topic, TopicDTO};
-use petgraph::graph::{Node, NodeIndex};
+use petgraph::graph::{NodeIndex};
 use petgraph::stable_graph::{Neighbors, StableGraph};
 use petgraph::visit::EdgeRef;
 use petgraph::Directed;
@@ -14,42 +14,40 @@ use serde::ser::SerializeStruct;
 use uuid::{Uuid};
 use std::fmt;
 
-
+#[derive(Debug, Clone)]
+pub struct SubjectAction{
+    pub subject_id: Uuid,
+    pub kind: SubjectActionKind
+}
 
 #[derive(Debug, Clone)]
-pub(super) enum Action {
+pub enum SubjectActionKind {
     AddSubtopic {
-        subject_id: Uuid,
         topic: Topic,
         parent_id: Uuid,
         topic_id: Uuid,
     },
     RemoveTopic {
-        subject_id: Uuid,
         topic_id: Uuid,
         topic_dto: TopicDTO,
         parent_id: Uuid,
     },
     SetDifficulty {
-        subject_id: Uuid,
         topic_id: Uuid,
         difficulty: usize,
         original_difficulty: usize,
     },
     SetUnderstanding {
-        subject_id: Uuid,
         topic_id: Uuid,
         understanding: usize,
         original_understanding: usize,
     },
     SetName {
-        subject_id: Uuid,
         topic_id: Uuid,
         name: String,
         original_name: String,
     },
     MoveTopic {
-        subject_id: Uuid,
         topic_id: Uuid,
         parent_id: Uuid,
         original_parent_id: Uuid,
@@ -62,6 +60,7 @@ pub struct Subject {
     topic_indices: HashMap<Uuid, NodeIndex>,
     root_index: NodeIndex,
     id: Uuid,
+    is_deleted: bool
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -164,6 +163,7 @@ impl Subject {
             topic_indices: topic_indices,
             id: id,
             root_index: root_index,
+            is_deleted:false
         }
     }
 
@@ -179,6 +179,7 @@ impl Subject {
             topic_indices: topic_indices,
             id: id,
             root_index: root_index,
+            is_deleted:false
         };
         for child in topic_dto.get_subtopics() {
             res._add_topic_dto(child, root_index);
@@ -264,15 +265,14 @@ impl Subject {
         &mut self,
         topic: Topic,
         parent_id: Uuid,
-    ) -> Result<(Uuid, Action), SubjectError> {
+    ) -> Result<(Uuid, SubjectActionKind), SubjectError> {
         let parent_index = self.get_topic_index(&parent_id)?;
         let subtopic_index = self.topics.add_node(topic.clone());
         self.topic_indices.insert(topic.id, subtopic_index);
-        let action = Action::AddSubtopic {
+        let action = SubjectActionKind::AddSubtopic {
                 topic: topic.clone(),
                 parent_id,
                 topic_id: topic.id,
-                subject_id: self.get_id()
             };
         self.topics.add_edge(parent_index, subtopic_index, ());
         self.update_attributes(parent_index);
@@ -302,13 +302,12 @@ impl Subject {
     }
 
    
-    pub(super) fn remove_topic(&mut self, topic_id: Uuid) -> Result<Action, SubjectError> {
+    pub(super) fn remove_topic(&mut self, topic_id: Uuid) -> Result<SubjectActionKind, SubjectError> {
         let topic_index = self.get_topic_index(&topic_id)?;
         let parent_index = self
             .get_parent(topic_index)
             .ok_or(ActionNotPermitted("remove root node".to_string()))?;
-        let action = Action::RemoveTopic { 
-            subject_id: self.get_id(), 
+        let action = SubjectActionKind::RemoveTopic { 
             topic_id, 
             topic_dto: TopicDTO::from(topic_index, &self.topics), 
             parent_id: self.topics.node_weight(parent_index).unwrap().id,
@@ -328,7 +327,7 @@ impl Subject {
         return self.topics.remove_node(topic_index).unwrap();
     }
 
-    pub(super) fn move_topic(&mut self, topic_id: Uuid, new_parent_id: Uuid) -> Result<Option<Action>, SubjectError> {
+    pub(super) fn move_topic(&mut self, topic_id: Uuid, new_parent_id: Uuid) -> Result<Option<SubjectActionKind>, SubjectError> {
         let topic_index = self.get_topic_index(&topic_id)?;
         let new_parent_index = self.get_topic_index(&new_parent_id)?;
         
@@ -347,8 +346,7 @@ impl Subject {
         // we can safely unwrap here because we've already checked new_parent is not a descendant of topic
         let parent_index = self.get_parent(topic_index).unwrap();
         let original_parent_id = self.topics.node_weight(parent_index).unwrap().id;
-        let action = Action::MoveTopic {
-                subject_id: self.get_id(),
+        let action = SubjectActionKind::MoveTopic {
                 topic_id,
                 parent_id: new_parent_id,
                 original_parent_id,
@@ -396,7 +394,7 @@ impl Subject {
         &mut self,
         topic_id: Uuid,
         difficulty: usize,
-    ) -> Result<Option<Action>, SubjectError> {
+    ) -> Result<Option<SubjectActionKind>, SubjectError> {
         let topic_index = self.get_topic_index(&topic_id)?;
         if self.get_children(topic_index).count() != 0 {
             return Err(SubjectError::ActionNotPermitted(
@@ -409,8 +407,7 @@ impl Subject {
         }
         else  {
             let original_difficulty = self.get_topic_mut(topic_id)?.difficulty;
-            let action = Action::SetDifficulty { 
-                subject_id: self.get_id(), 
+            let action = SubjectActionKind::SetDifficulty { 
                 topic_id,
                 difficulty,
                 original_difficulty 
@@ -433,7 +430,7 @@ impl Subject {
         &mut self,
         topic_id: Uuid,
         understanding: usize,
-    ) -> Result<Option<Action>, SubjectError> {
+    ) -> Result<Option<SubjectActionKind>, SubjectError> {
         let topic_index = self.get_topic_index(&topic_id)?;
         if self.get_children(topic_index).count() != 0 {
             return Err(SubjectError::ActionNotPermitted(
@@ -446,8 +443,7 @@ impl Subject {
         }
         else  {
             let original_understanding = self.get_topic_mut(topic_id).unwrap().understanding;
-            let action = Action::SetUnderstanding { 
-                subject_id: self.get_id(), 
+            let action = SubjectActionKind::SetUnderstanding { 
                 topic_id, 
                 understanding, 
                 original_understanding
@@ -465,14 +461,13 @@ impl Subject {
         }
     }
 
-    pub(super) fn set_name(&mut self, topic_id: Uuid, name: String) -> Result<Option<Action>, SubjectError> {
+    pub(super) fn set_name(&mut self, topic_id: Uuid, name: String) -> Result<Option<SubjectActionKind>, SubjectError> {
         if name == String::new() {
             return Err(SubjectError::ActionNotPermitted("set name to empty string".to_string()))
         }
         let topic_index = self.get_topic_index(&topic_id)?;
         let original_name =  self.get_topic(topic_id)?.name.clone();
-        let action = Action::SetName { 
-            subject_id: self.get_id(), 
+        let action = SubjectActionKind::SetName { 
             topic_id, 
             name: name.clone(), 
             original_name:original_name.clone()
@@ -480,6 +475,18 @@ impl Subject {
         let topic = self.topics.node_weight_mut(topic_index).unwrap();
         topic.name = name.clone();
         if name == original_name {Ok(None)} else {Ok(Some(action))}
+    }
+
+    pub (super) fn delete(&mut self) {
+        self.is_deleted = true;
+    }
+
+    pub (super) fn undelete(&mut self) {
+        self.is_deleted = false;
+    }
+
+    pub (super) fn is_deleted(& self) -> bool {
+        self.is_deleted
     }
 }
 

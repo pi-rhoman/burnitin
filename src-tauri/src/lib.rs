@@ -1,8 +1,8 @@
 mod subjects;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 mod topic;
-use crate::subjects::subject::{SubjectError, Subject};
-use crate::subjects::{Subjects, SubjectsError};
+use crate::subjects::subject::{Subject, SubjectError};
+use crate::subjects::{Subjects, SubjectsAction, SubjectsError};
 use crate::topic::Topic;
 use serde_json::json;
 use std::io;
@@ -70,12 +70,13 @@ impl SubjectState {
         Ok(())
     }
 
-    fn load_subjects(&mut self) -> Result<(), tauri_plugin_store::Error>{
+    fn load_subjects(&mut self) -> Result<(), Error>{
         let store = self.app.store("subjects.json")?;
         if let Some(subject_ids) = store.get("subjects"){ // if we have a subjects field in subjects.json
             if let Some(subject_ids) = subject_ids.as_array(){ // if the type of that field is an array
                 for subject_id in subject_ids{
-                    self.load_subject(subject_id.as_str().unwrap())?;
+                    let subject_uuid = Uuid::parse_str(subject_id.as_str().unwrap())?;
+                    self.load_subject(subject_uuid)?;
                 }
 
             }
@@ -94,13 +95,21 @@ impl SubjectState {
         Ok(())
     }
 
-    fn load_subject(&mut self, subject_id: &str) -> Result<(), tauri_plugin_store::Error>{
+    fn load_subject(&mut self, subject_id: Uuid) -> Result<(), tauri_plugin_store::Error>{
         let store = self.app.store("subjects.json")?;
-        let subject_value = store.get("subject_".to_owned() + subject_id).unwrap();
+        let subject_value = store.get(format!("subject_{}", subject_id)).unwrap();
         let subject: Subject = serde_json::from_value(subject_value)?;
         self.subjects.load_subject(subject);
         //println!("{:?}", subject_value);
         store.close_resource();
+        Ok(())
+    }
+
+    fn delete_subject(&mut self, subject_id: Uuid) -> Result<(), Error>{
+        let store = self.app.store("subjects.json")?;
+        store.delete(format!("subject_{}", subject_id));
+        self.subjects.delete_subject(subject_id)?;
+        self.save_subject_ids()?;
         Ok(())
     }
 }
@@ -115,6 +124,7 @@ fn create_subject(app: AppHandle, state: State<'_, Mutex<SubjectState>>) -> Resu
     let new_subject = &*subjects.new_subject();
     app.emit("subject-created", new_subject)?;
     let new_subject_id = new_subject.get_id().clone();
+    app.emit("subject-list-changed", subjects.get_ids())?;
     state.save_subject(new_subject_id)?;
     state.save_subject_ids()?;
     Ok(())
@@ -123,8 +133,7 @@ fn create_subject(app: AppHandle, state: State<'_, Mutex<SubjectState>>) -> Resu
 
 #[tauri::command]
 fn get_subject_ids(state: State<'_, Mutex<SubjectState>>) -> Result<Vec<Uuid>, Error> {
-    // create a new subject with a root topic and add it to subject state
-    // then emit an event to notify the frontend of the change
+    // return all subject ids of non-deleted subjects
     let state = &mut state.lock()?;
     let subjects = &mut state.subjects;
     Ok(subjects.get_ids())
@@ -290,12 +299,16 @@ fn undo(
 ) -> Result<(), Error> {
     let state = &mut state.lock()?;
     let subjects = &mut state.subjects;
-    let subject_id = subjects.undo()?;
-    match subject_id {
-        Some(subject_id) => {
-            app.emit("subject-changed", subjects.get_subject(subject_id)?)?;
-            let subject_uuid = subject_id;
-            state.save_subject(subject_uuid)?;
+    let action = subjects.undo()?;
+    match action {
+        Some(SubjectsAction::DeleteSubject(subject_id)) => {
+            app.emit("subject-list-changed", subjects.get_ids())?;
+            state.save_subject(subject_id)?;
+            state.save_subject_ids()?;
+        }
+        Some(SubjectsAction::SubjectAction(subject_action)) => {
+            app.emit("subject-changed", subjects.get_subject(subject_action.subject_id)?)?;
+            state.save_subject(subject_action.subject_id)?;
         },
         None => ()
         
@@ -310,13 +323,17 @@ fn redo(
 ) -> Result<(), Error> {
     let state = &mut state.lock()?;
     let subjects = &mut state.subjects;
-    let subject_id = subjects.redo()?;
+    let action = subjects.redo()?;
 
-    match subject_id {
-        Some(subject_id) => {
-            app.emit("subject-changed", subjects.get_subject(subject_id)?)?;
-            let subject_uuid = subject_id;
-            state.save_subject(subject_uuid)?;
+    match action {
+        Some(SubjectsAction::DeleteSubject(subject_id)) => {
+            app.emit("subject-list-changed", subjects.get_ids())?;
+            state.delete_subject(subject_id)?;
+            state.save_subject_ids()?;
+        },
+        Some(SubjectsAction::SubjectAction(subject_action)) => {
+            app.emit("subject-changed", subjects.get_subject(subject_action.subject_id)?)?;
+            state.save_subject(subject_action.subject_id)?;
         },
         None => ()
         
@@ -324,6 +341,20 @@ fn redo(
 
     Ok(())
 }
+
+#[tauri::command]
+fn delete_subject(
+    app: AppHandle,
+    state: State<'_, Mutex<SubjectState>>,
+    subject_id: &str
+) -> Result<(), Error> {
+    let state = &mut state.lock()?;
+    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
+    state.delete_subject(subject_uuid)?;
+    app.emit("subject-list-changed", state.subjects.get_ids())?;
+    Ok(())
+}
+
 
 pub fn run() {
     tauri::Builder::default()
@@ -349,7 +380,8 @@ pub fn run() {
             undo,
             redo,
             get_subject_name,
-            get_ancestors
+            get_ancestors,
+            delete_subject
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
