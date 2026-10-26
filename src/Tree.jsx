@@ -89,10 +89,10 @@ function Tree({
 		const allNodes = root.descendants()
 		const leaves = root.leaves()
 
-		if (leaves.length < 2) {
-			setNodes(root)
-			return
-		}
+		// if (leaves.length < 2) {
+		// 	setNodes(root)
+		// 	return
+		// }
 
 		/*
 			D3's x values are linear at this point.
@@ -182,9 +182,9 @@ function Tree({
 				const a = allNodes[i]
 				const b = allNodes[j]
 
-				if (a.depth === 0 || b.depth === 0) {
-					continue
-				}
+				// if (a.depth === 0 || b.depth === 0) {
+				// 	continue
+				// }
 
 				const required =
 					requiredLineLength(a, b)
