@@ -121,7 +121,7 @@ fn create_subject(app: AppHandle, state: State<'_, Mutex<SubjectState>>) -> Resu
     // then emit an event to notify the frontend of the change
     let state = &mut state.lock()?;
     let subjects = &mut state.subjects;
-    let new_subject = &*subjects.new_subject();
+    let new_subject = &*subjects.create_subject();
     app.emit("subject-created", new_subject)?;
     let new_subject_id = new_subject.get_id().clone();
     app.emit("subject-list-changed", subjects.get_ids())?;
@@ -130,6 +130,18 @@ fn create_subject(app: AppHandle, state: State<'_, Mutex<SubjectState>>) -> Resu
     Ok(())
 }
 
+#[tauri::command]
+fn delete_subject(
+    app: AppHandle,
+    state: State<'_, Mutex<SubjectState>>,
+    subject_id: &str
+) -> Result<(), Error> {
+    let state = &mut state.lock()?;
+    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
+    state.delete_subject(subject_uuid)?;
+    app.emit("subject-list-changed", state.subjects.get_ids())?;
+    Ok(())
+}
 
 #[tauri::command]
 fn get_subject_ids(state: State<'_, Mutex<SubjectState>>) -> Result<Vec<Uuid>, Error> {
@@ -301,6 +313,11 @@ fn undo(
     let subjects = &mut state.subjects;
     let action = subjects.undo()?;
     match action {
+        Some(SubjectsAction::CreateSubject(subject_id)) => {
+            app.emit("subject-list-changed", subjects.get_ids())?;
+            state.save_subject(subject_id)?;
+            state.save_subject_ids()?;
+        },
         Some(SubjectsAction::DeleteSubject(subject_id)) => {
             app.emit("subject-list-changed", subjects.get_ids())?;
             state.save_subject(subject_id)?;
@@ -326,6 +343,11 @@ fn redo(
     let action = subjects.redo()?;
 
     match action {
+        Some(SubjectsAction::CreateSubject(subject_id)) => {
+            app.emit("subject-list-changed", subjects.get_ids())?;
+            state.save_subject(subject_id)?;
+            state.save_subject_ids()?;
+        },
         Some(SubjectsAction::DeleteSubject(subject_id)) => {
             app.emit("subject-list-changed", subjects.get_ids())?;
             state.delete_subject(subject_id)?;
@@ -342,18 +364,6 @@ fn redo(
     Ok(())
 }
 
-#[tauri::command]
-fn delete_subject(
-    app: AppHandle,
-    state: State<'_, Mutex<SubjectState>>,
-    subject_id: &str
-) -> Result<(), Error> {
-    let state = &mut state.lock()?;
-    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
-    state.delete_subject(subject_uuid)?;
-    app.emit("subject-list-changed", state.subjects.get_ids())?;
-    Ok(())
-}
 
 
 pub fn run() {

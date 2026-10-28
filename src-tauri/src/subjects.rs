@@ -15,6 +15,7 @@ pub struct Subjects {
 pub enum SubjectsAction {
     SubjectAction(SubjectAction),
     DeleteSubject(Uuid),
+    CreateSubject(Uuid),
 }
 
 impl Default for Subjects {
@@ -36,10 +37,11 @@ impl Subjects {
         Uuid::new_v4()
     }
 
-    pub fn new_subject(&mut self) -> &mut Subject {
+    pub fn create_subject(&mut self) -> &mut Subject {
         let id = self.next_id();
         let new_subject = Subject::new(id);
         self.subjects.push(new_subject);
+        self.record_action(SubjectsAction::CreateSubject(id));
         self.get_subject_mut(id).unwrap()
     }
 
@@ -50,11 +52,17 @@ impl Subjects {
     }
 
     pub fn delete_subject(&mut self, subject_id: Uuid) -> Result<(), SubjectsError>{
-        let subject = self.get_subject_mut(subject_id)?;
-        subject.delete();
+        self._delete_subject(subject_id)?;
         self.record_action(SubjectsAction::DeleteSubject(subject_id));
         Ok(())
     }
+
+    fn _delete_subject(&mut self, subject_id: Uuid)-> Result<(), SubjectsError>{
+        let subject = self.get_subject_mut(subject_id)?;
+        subject.delete();
+        Ok(())
+    }
+
 
     pub fn undelete_subject(&mut self, subject_id: Uuid) -> Result<(), SubjectsError>{
         let subject = self.get_subject_mut(subject_id)?;
@@ -90,6 +98,9 @@ impl Subjects {
         }
         match action.clone() {
             None => {},
+            Some(SubjectsAction::CreateSubject(subject_id)) => {
+                self._delete_subject(subject_id)?;
+            },
             Some(SubjectsAction::DeleteSubject(subject_id)) => {
                 self.undelete_subject(subject_id)?;
             }
@@ -160,6 +171,9 @@ impl Subjects {
         let action = self.undos.pop();
         match action.clone() {
             None => {},
+            Some(SubjectsAction::CreateSubject(subject_id)) => {
+                self.undelete_subject(subject_id)?;
+            }
             Some(SubjectsAction::DeleteSubject(subject_id)) => {
                 self.delete_subject(subject_id)?;
             }
