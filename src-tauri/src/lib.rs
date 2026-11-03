@@ -233,6 +233,7 @@ fn set_name(
     let topic_uuid = Uuid::parse_str(id)?;
     subjects.set_name(subject_uuid, topic_uuid, name)?;
     let subject = subjects.get_subject(subject_uuid)?;
+    app.emit("subject-list-changed", subjects.get_ids())?;
     app.emit("subject-changed", subject.clone())?;
     state.save_subject(subject_uuid)?;
     Ok(())
@@ -261,6 +262,33 @@ fn add_subtopic(
     app.emit("topic-added", subtopic_uuid.clone())?;
     state.save_subject(subject_uuid)?;
     Ok(())
+}
+
+#[tauri::command]
+fn add_parent_topic(
+    app: AppHandle,
+    state: State<'_, Mutex<SubjectState>>,
+    subject_id: &str,
+    id: &str,
+    name: String,
+) -> Result<(), Error> {
+    let state = &mut state.lock()?;
+    let subjects = &mut state.subjects;
+    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
+    let topic_uuid = Uuid::parse_str(id)?;
+    let topic = subjects.get_topic(subject_uuid, topic_uuid)?.clone();
+    let parent_topic_uuid = subjects.add_parent_topic(
+        subject_uuid,
+        Topic::new(topic.difficulty, topic.understanding, name.clone()),
+        topic_uuid,
+    )?;
+    let subject = subjects.get_subject_mut(subject_uuid)?;
+    app.emit("subject-changed", subject.clone())?;
+    app.emit("subject-list-changed", subjects.get_ids())?;
+    app.emit("topic-added", parent_topic_uuid.clone())?;
+    state.save_subject(subject_uuid)?;
+    Ok(())
+
 }
 
 #[tauri::command]
@@ -382,6 +410,7 @@ pub fn run() {
             get_subject_ids,
             get_subject,
             add_subtopic,
+            add_parent_topic,
             remove_topic,
             move_topic,
             set_difficulty,

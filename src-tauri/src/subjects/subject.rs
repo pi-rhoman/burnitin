@@ -53,6 +53,10 @@ pub enum SubjectActionKind {
         original_parent_id: Uuid,
     
     },
+    AddParentTopic {
+        child_id: Uuid,
+        topic: Topic
+    }
 }
 #[derive(Clone)]
 pub struct Subject {
@@ -220,8 +224,61 @@ impl Subject {
             .expect("no root index in graph")
     }
 
-    fn get_parent(&self, topic: NodeIndex) -> Option<NodeIndex> {
+    pub (super) fn remove_root(&mut self) -> Result<(), SubjectError> {
+        let mut root_children = self.get_children(self.root_index);
+        let new_root_index = root_children.next().ok_or(
+            SubjectError::ActionNotPermitted("Can't remove root node with no children'".to_string()))?;
+        if root_children.next().is_some() {
+            return Err(SubjectError::ActionNotPermitted("Can't remove root node with more than one child".to_string()))
+        } else {
+            let root_id = self.get_root().id;
+            self.topics.remove_node(self.root_index);
+            self.topic_indices.remove(&root_id);
+            self.root_index = new_root_index;
+            Ok(())
+        }
+    }
+
+    pub (super) fn add_parent_topic(&mut self, topic: Topic, child_id: Uuid) -> Result<(Uuid, SubjectActionKind), SubjectError> {
+        let parent_topic = self.get_parent_topic_mut(child_id)?.cloned();
+        let new_topic_id = match parent_topic {
+            Some(parent_topic) => {
+                let (new_topic_id, _) = self.add_subtopic(topic.clone(), parent_topic.id)?;
+                self.move_topic(child_id, new_topic_id)?;
+                new_topic_id
+            },
+            None => {
+                let new_root_index = self.topics.add_node(topic.clone());
+                self.topic_indices.insert(topic.id, new_root_index);
+                self.topics.add_edge(new_root_index, self.root_index, ());
+                self.root_index = new_root_index;
+                topic.id
+            }
+        };
+        let action = SubjectActionKind::AddParentTopic { child_id, topic };
+        Ok((new_topic_id, action))
+
+
+    }
+
+    fn get_parent_index(&self, topic: NodeIndex) -> Option<NodeIndex> {
         self.topics.neighbors_directed(topic, Incoming).next()
+    }
+
+    pub(super) fn get_parent_topic_mut(&mut self, topic_id: Uuid) -> Result<Option<&mut Topic>, SubjectError> {
+        let topic_index = self.get_topic_index(&topic_id)?;
+        let parent_index = self.get_parent_index(topic_index);
+        match parent_index {
+            None => Ok(None),
+            Some(parent_index) => {
+                Ok(Some(self.topics
+                        .node_weight_mut(parent_index)
+                    .expect("failed to maintain topic indicies correctly")
+                ))
+
+            }
+            
+        }
     }
 
     fn get_children(&self, topic: NodeIndex) -> Neighbors<'_, ()> {
@@ -248,12 +305,12 @@ impl Subject {
         ancestors
     }
     fn _get_ancestors_by_index(&self, topic_index: NodeIndex) -> Box<dyn Iterator<Item = NodeIndex> + '_> {
-        if self.get_parent(topic_index).is_none() {
+        if self.get_parent_index(topic_index).is_none() {
             return Box::new(std::iter::once(topic_index));
         }
 
         Box::new(
-            std::iter::once(topic_index).chain(self._get_ancestors_by_index(self.get_parent(topic_index).unwrap()))
+            std::iter::once(topic_index).chain(self._get_ancestors_by_index(self.get_parent_index(topic_index).unwrap()))
         )
     }
 
@@ -305,7 +362,7 @@ impl Subject {
     pub(super) fn remove_topic(&mut self, topic_id: Uuid) -> Result<SubjectActionKind, SubjectError> {
         let topic_index = self.get_topic_index(&topic_id)?;
         let parent_index = self
-            .get_parent(topic_index)
+            .get_parent_index(topic_index)
             .ok_or(ActionNotPermitted("remove root node".to_string()))?;
         let action = SubjectActionKind::RemoveTopic { 
             topic_id, 
@@ -344,7 +401,7 @@ impl Subject {
             ));
         }
         // we can safely unwrap here because we've already checked new_parent is not a descendant of topic
-        let parent_index = self.get_parent(topic_index).unwrap();
+        let parent_index = self.get_parent_index(topic_index).unwrap();
         let original_parent_id = self.topics.node_weight(parent_index).unwrap().id;
         let action = SubjectActionKind::MoveTopic {
                 topic_id,
@@ -420,7 +477,7 @@ impl Subject {
     fn _set_difficulty_inner(&mut self, topic_index: NodeIndex, difficulty: usize) {
         let topic = self.topics.node_weight_mut(topic_index).unwrap();
         topic.difficulty = difficulty;
-        let parent = self.get_parent(topic_index);
+        let parent = self.get_parent_index(topic_index);
         if parent.is_some() {
             self.update_attributes(parent.unwrap());
         }
@@ -455,7 +512,7 @@ impl Subject {
     fn _set_understanding_inner(&mut self, topic_index: NodeIndex, understanding: usize) {
         let topic = self.topics.node_weight_mut(topic_index).unwrap();
         topic.understanding = understanding;
-        let parent = self.get_parent(topic_index);
+        let parent = self.get_parent_index(topic_index);
         if parent.is_some() {
             self.update_attributes(parent.unwrap());
         }

@@ -155,6 +155,24 @@ impl Subjects {
                         let subject = self.get_subject_mut(subject_id)?;
                         let _ = subject.move_topic(topic_id, original_parent_id)?;
                     }
+                    SubjectActionKind::AddParentTopic { 
+                        child_id, 
+                        topic:_, 
+                    } => {
+                        let subject = self.get_subject_mut(subject_id)?;
+                        let parent_topic = subject.get_parent_topic_mut(child_id)?.cloned().expect("no parent was added");
+                        let grandparent_topic = subject.get_parent_topic_mut(parent_topic.id)?;
+                        match grandparent_topic {
+                            Some(grandparent_topic) => {
+                                let grandparent_topic_id = grandparent_topic.id;
+                                subject.move_topic(child_id, grandparent_topic_id)?;
+                            subject.remove_topic(parent_topic.id)?;
+                            },
+                            None => {
+                                subject.remove_root()?;
+                            }
+                        } 
+                    }
 
                 }
             },
@@ -228,6 +246,13 @@ impl Subjects {
                         let subject = self.get_subject_mut(subject_id)?;
                         let _ = subject.move_topic(topic_id, parent_id)?;
                     }
+                    SubjectActionKind::AddParentTopic { 
+                        child_id, 
+                        topic 
+                    } => {
+                        let subject = self.get_subject_mut(subject_id)?;
+                        let _ = subject.add_parent_topic(topic, child_id)?;
+                    }
                     
                 }
 
@@ -265,6 +290,8 @@ impl Subjects {
 
     }
 
+
+
     pub fn get_ancestors(
         &self,
         subject_id: Uuid,
@@ -293,6 +320,18 @@ impl Subjects {
         // record the action taken
         let subject= self.get_subject_mut(subject_id)?;
         let (topic_id, action) = subject.add_subtopic(topic.clone(), parent_id)?; 
+        self.record_subject_action(subject_id, action);
+        Ok(topic_id)
+    }
+
+    pub fn add_parent_topic(
+        &mut self,
+        subject_id: Uuid,
+        topic: Topic,
+        child_id: Uuid
+    ) -> Result<Uuid, SubjectsError> {
+        let subject= self.get_subject_mut(subject_id)?;
+        let (topic_id, action) = subject.add_parent_topic(topic.clone(), child_id)?;
         self.record_subject_action(subject_id, action);
         Ok(topic_id)
     }

@@ -9,6 +9,7 @@ import closeImage from "./assets/close-x.svg"
 import addSubtopicImage from "./assets/add-subtopic.svg"
 import deleteImage from "./assets/delete.svg"
 import moveImage from "./assets/move.svg"
+import addParentTopicImage from "./assets/add-parent-topic.svg"
 function InfoBox({
 	topic
 }){
@@ -22,6 +23,10 @@ function InfoBox({
 
 	async function addSubtopic() {
 		await invoke("add_subtopic", {subjectId: subject.id, id: topic.data.id, name:"new topic"});
+	}
+
+	async function addParentTopic() {
+		await invoke("add_parent_topic", {subjectId: subject.id, id: topic.data.id, name:"new topic"});
 	}
 	async function deleteTopic() {
 		setCurrentTopic(subject.root)
@@ -159,10 +164,12 @@ function InfoBox({
 									<img src={addSubtopicImage}/>
 									<p>add subtopic</p>
 								</button>
+								{topic.data.id !== subject.root.id?
 								<button type={"button"} onClick={deleteTopic} id="DeleteTopic">
 									<img src={deleteImage}/>
 									<p>delete topic</p>
-								</button>
+								</button>:null
+								}
 
 								{topic.data.id !== subject.root.id?
 								<button type={"button"} onClick={moveTopic} id="MoveTopic">
@@ -170,6 +177,10 @@ function InfoBox({
 									<p>move topic</p>
 								</button>:null
 								}
+								<button type={"button"} onClick={addParentTopic} id="AddParentTopic">
+									<img src={addParentTopicImage}/>
+									<p>add parent</p>
+								</button>
 							</section>
 						</div>
 				</foreignObject>
