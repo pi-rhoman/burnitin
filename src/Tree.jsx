@@ -32,7 +32,9 @@ function Tree({
 	// make the svg zoomable
 	function onWheel( e) {
 		if (e.target.className.baseVal !== "unzoomable"){
-			setZoom(zoom+ e.deltaY)
+			if (zoom + e.deltaY > 0) {
+				setZoom(zoom+ e.deltaY)
+			}
 		}
 	}
 	// make the svg draggable

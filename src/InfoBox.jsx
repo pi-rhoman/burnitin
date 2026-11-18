@@ -44,7 +44,9 @@ function InfoBox({
 	}
 	async function setName(name) {
 		if (name != topic.data.name) {
-			await invoke("set_name", {subjectId: subject.id, id: topic.data.id, name:name});
+			if (name != "") {
+				await invoke("set_name", {subjectId: subject.id, id: topic.data.id, name:name});
+			}
 		}
 	}
 
@@ -135,14 +137,14 @@ function InfoBox({
 							id="InfoboxDiv"
 						>
 							<header>
-								<h1>Topic information</h1>
+								<h1>{topic.data.name}</h1>
 								<button type={"button"} onClick={close}>
 									<img src={closeImage}/>
 								</button>
 							</header>
 							<section>
 								<h2>Name</h2>
-								<input type={"text"} ref={nameRef} defaultValue={topic.data.name} id="name"/>
+								<input type={"text"} ref={nameRef} placeholder={topic.data.name} id="name"/>
 							</section>
 							{topic.data.subtopics.length==0?
 							<AttributeSetter

@@ -336,60 +336,66 @@ fn move_topic(
 fn undo(
     app: AppHandle,
     state: State<'_, Mutex<SubjectState>>,
-) -> Result<(), Error> {
+) -> Result<Option<Uuid>, Error> {
     let state = &mut state.lock()?;
     let subjects = &mut state.subjects;
     let action = subjects.undo()?;
-    match action {
+    let subject_id = match action {
         Some(SubjectsAction::CreateSubject(subject_id)) => {
             app.emit("subject-list-changed", subjects.get_ids())?;
             state.save_subject(subject_id)?;
             state.save_subject_ids()?;
+            Some(subject_id)
         },
         Some(SubjectsAction::DeleteSubject(subject_id)) => {
             app.emit("subject-list-changed", subjects.get_ids())?;
             state.save_subject(subject_id)?;
             state.save_subject_ids()?;
-        }
+            Some(subject_id)
+        },
         Some(SubjectsAction::SubjectAction(subject_action)) => {
             app.emit("subject-changed", subjects.get_subject(subject_action.subject_id)?)?;
             state.save_subject(subject_action.subject_id)?;
+            Some(subject_action.subject_id)
         },
-        None => ()
+        None => None
         
-    }
-    Ok(())
+    };
+    Ok(subject_id)
 }
 
 #[tauri::command]
 fn redo(
     app: AppHandle,
     state: State<'_, Mutex<SubjectState>>,
-) -> Result<(), Error> {
+) -> Result<Option<Uuid>, Error> {
     let state = &mut state.lock()?;
     let subjects = &mut state.subjects;
     let action = subjects.redo()?;
 
-    match action {
+    let subject_id = match action {
         Some(SubjectsAction::CreateSubject(subject_id)) => {
             app.emit("subject-list-changed", subjects.get_ids())?;
             state.save_subject(subject_id)?;
             state.save_subject_ids()?;
+            Some(subject_id)
         },
         Some(SubjectsAction::DeleteSubject(subject_id)) => {
             app.emit("subject-list-changed", subjects.get_ids())?;
             state.delete_subject(subject_id)?;
             state.save_subject_ids()?;
+            Some(subject_id)
         },
         Some(SubjectsAction::SubjectAction(subject_action)) => {
             app.emit("subject-changed", subjects.get_subject(subject_action.subject_id)?)?;
             state.save_subject(subject_action.subject_id)?;
+            Some(subject_action.subject_id)
         },
-        None => ()
+        None => None
         
-    }
+    };
 
-    Ok(())
+    Ok(subject_id)
 }
 
 

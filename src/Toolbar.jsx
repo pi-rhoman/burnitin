@@ -7,12 +7,15 @@ function Toolbar(){
 	const { subject, setSubject } = useContext(SubjectContext)
     const [subjects, setSubjects] = useState([])
     const selectRef = useRef(null)
+
  
 	async function undo() {
-		await invoke("undo", {subjectId: subject.id});
+		let subjectId = await invoke("undo", {subjectId: subject.id});
+        handleSubjectSelected(subjectId)
 	}
 	async function redo() {
-		await invoke("redo", {subjectId: subject.id});
+		let subjectId = await invoke("redo", {subjectId: subject.id});
+        handleSubjectSelected(subjectId)
 	}
 
     async function deleteSubject() {
@@ -51,6 +54,11 @@ function Toolbar(){
         }
     }, [subjects])
 
+    useEffect(() => {
+        if (subject !== null){
+            selectRef.current.value = subject.id
+        }
+    }, [subject])
     return (
 		<div>
 			<select ref={selectRef} onChange={(e) => handleSubjectSelected(e.target.value)}>
