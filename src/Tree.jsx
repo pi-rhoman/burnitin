@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useReducer, useContext, createContext, use
 import { invoke } from "@tauri-apps/api/core";
 import * as d3 from "d3";
 import Node from "./Node"
+import InfoBox from "./InfoBox";
 import { CurrentTopicContext } from "./App";
 import { SubjectContext } from "./App";
 import "./Tree.css"
@@ -403,22 +404,21 @@ function Tree({
 						}
 					})
 				}
-				{/* Render the nodes in two separate parts so the infobox shows up on top */}
-				{ 
-					nodes?.descendants().map((topic, index) => {
-						if (topic.data.id === currentTopic) {
-							return (
-								<movingTopicContext.Provider key={index} value={{movingTopic: movingTopic, setMovingTopic: setMovingTopic}}>
-									<Node 
-										topic={topic}
-										getRadius={getRadius}
-										/>
-								</movingTopicContext.Provider>
-							)
-						}
-					})
-				}
+
 			</svg>
+			{
+				nodes?.descendants().map((topic, index) => {
+					if (topic.data.id === currentTopic) {
+						return (
+							<movingTopicContext.Provider key={index} value={{movingTopic: movingTopic, setMovingTopic: setMovingTopic}}>
+								<InfoBox
+									topic={topic}
+									/>
+							</movingTopicContext.Provider>
+						)
+					}
+				})
+			}
 		</div>
 	)
 }

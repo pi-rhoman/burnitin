@@ -1,16 +1,10 @@
-.InfoBox {
-
-    foreignObject{
-        overflow: visible;
-        #InfoboxDiv {
-            background-color: white;
-            display: flex;
-            flex-direction: column;
-            border: 1px solid #ecebeb;
-            border-radius: .2em;
-            width: 20em;
-        }
-    }
+#InfoboxDiv {
+    position: absolute;
+    background-color: white;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #ecebeb;
+    border-radius: .2em;
     header {
         display: flex;
         border-bottom: 1px solid #ecebeb;

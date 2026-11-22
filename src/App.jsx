@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import Tree from "./Tree";
 import "./App.css"
 import Toolbar from "./Toolbar";
+import InfoBox from "./InfoBox";
 export const SubjectContext = createContext(null)
 export const CurrentTopicContext = createContext(null)
 

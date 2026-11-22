@@ -114,80 +114,62 @@ function InfoBox({
 	}, [currentTopic])
 	
 	return (
-		<g  
-			transform={`rotate(${topic.x}, 0, 0) translate(0, ${-topic.y}) `}
-			className="InfoBox"
-		> 
-
-			<g 
-				transform={`rotate(${-topic.x}, 0, 0)`}
+		<div
+		xmlns="http://www.w3.org/1999/xhtml"
+			onMouseDown={(e) => e.stopPropagation()}
+			onMouseMove={(e) => e.stopPropagation()}
+			ref={infoBoxRef}
+			id="InfoboxDiv"
 		>
-				<foreignObject
-					x={"-10em"}
-					y={"-10em"}
-					// y={-infoBoxRect.height/2}
-					width={"20em"}
-					height={1}
-				>
-					    <div
-							xmlns="http://www.w3.org/1999/xhtml"
-							onMouseDown={(e) => e.stopPropagation()}
-							onMouseMove={(e) => e.stopPropagation()}
-							ref={infoBoxRef}
-							id="InfoboxDiv"
-						>
-							<header>
-								<h1>{topic.data.name}</h1>
-								<button type={"button"} onClick={close}>
-									<img src={closeImage}/>
-								</button>
-							</header>
-							<section>
-								<h2>Name</h2>
-								<input type={"text"} ref={nameRef} placeholder={topic.data.name} id="name"/>
-							</section>
-							{topic.data.subtopics.length==0?
-							<AttributeSetter
-								ref={difficultyRef} 
-								defaultValue={topic.data.difficulty} 
-								name={"Difficulty"}
-								settings={["Very easy", "Easy", "Moderate", "Hard", "Very hard"]}
-								/>:null}
-							{topic.data.subtopics.length==0?
-							<AttributeSetter 
-								ref={understandingRef} 
-								defaultValue={topic.data.understanding} 
-								name={"Understanding"}
-								settings={["None", "Basic", "Good", "Strong", "Expert"]}
-								/>:null}
-							<section id="actions">
-								<h2>Actions</h2>
-								<button type={"button"} onClick={addSubtopic} id="AddSubtopic">
-									<img src={addSubtopicImage}/>
-									<p>add subtopic</p>
-								</button>
-								{topic.data.id !== subject.root.id?
-								<button type={"button"} onClick={deleteTopic} id="DeleteTopic">
-									<img src={deleteImage}/>
-									<p>delete topic</p>
-								</button>:null
-								}
+			<header>
+				<h1>{topic.data.name}</h1>
+				<button type={"button"} onClick={close}>
+					<img src={closeImage}/>
+				</button>
+			</header>
+			<section>
+				<h2>Name</h2>
+				<input type={"text"} ref={nameRef} placeholder={topic.data.name} id="name"/>
+			</section>
+			{topic.data.subtopics.length==0?
+			<AttributeSetter
+				ref={difficultyRef} 
+				defaultValue={topic.data.difficulty} 
+				name={"Difficulty"}
+				settings={["Very easy", "Easy", "Moderate", "Hard", "Very hard"]}
+				/>:null}
+			{topic.data.subtopics.length==0?
+			<AttributeSetter 
+				ref={understandingRef} 
+				defaultValue={topic.data.understanding} 
+				name={"Understanding"}
+				settings={["None", "Basic", "Good", "Strong", "Expert"]}
+				/>:null}
+			<section id="actions">
+				<h2>Actions</h2>
+				<button type={"button"} onClick={addSubtopic} id="AddSubtopic">
+					<img src={addSubtopicImage}/>
+					<p>add subtopic</p>
+				</button>
+				{topic.data.id !== subject.root.id?
+				<button type={"button"} onClick={deleteTopic} id="DeleteTopic">
+					<img src={deleteImage}/>
+					<p>delete topic</p>
+				</button>:null
+				}
 
-								{topic.data.id !== subject.root.id?
-								<button type={"button"} onClick={moveTopic} id="MoveTopic">
-									<img src={moveImage}/>
-									<p>move topic</p>
-								</button>:null
-								}
-								<button type={"button"} onClick={addParentTopic} id="AddParentTopic">
-									<img src={addParentTopicImage}/>
-									<p>add parent</p>
-								</button>
-							</section>
-						</div>
-				</foreignObject>
-			</g>
-		</g>
+				{topic.data.id !== subject.root.id?
+				<button type={"button"} onClick={moveTopic} id="MoveTopic">
+					<img src={moveImage}/>
+					<p>move topic</p>
+				</button>:null
+				}
+				<button type={"button"} onClick={addParentTopic} id="AddParentTopic">
+					<img src={addParentTopicImage}/>
+					<p>add parent</p>
+				</button>
+			</section>
+		</div>
 	)
 }
 export default InfoBox;
