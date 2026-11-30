@@ -64,7 +64,7 @@ function Toolbar(){
 			<select ref={selectRef} onChange={(e) => handleSubjectSelected(e.target.value)}>
                 {
                     subjects.map(([subjectId, subjectName], index) => {
-                        return <option key={subjectId} value={subjectId}>{subjectName}</option>
+                        return <div><option key={subjectId} value={subjectId}><p>{subjectName}</p></option><button>Delete subject</button></div>
                     })
                 }
             </select>

@@ -520,7 +520,7 @@ impl Subject {
 
     pub(super) fn set_name(&mut self, topic_id: Uuid, name: String) -> Result<Option<SubjectActionKind>, SubjectError> {
         if name == String::new() {
-            return Err(SubjectError::ActionNotPermitted("set name to empty string".to_string()))
+            return Err(SubjectError::ActionNotPermitted("Cannot set name to empty string".to_string()))
         }
         let topic_index = self.get_topic_index(&topic_id)?;
         let original_name =  self.get_topic(topic_id)?.name.clone();

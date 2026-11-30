@@ -1,3 +1,4 @@
+use crate::subjects::subject::SubjectError::ActionNotPermitted;
 use crate::subjects::subject::{Subject, SubjectError, SubjectActionKind, SubjectAction};
 use crate::topic::{Topic};
 use uuid::Uuid;
@@ -40,8 +41,9 @@ impl Subjects {
     pub fn create_subject(&mut self) -> &mut Subject {
         let id = self.next_id();
         let new_subject = Subject::new(id);
-        self.subjects.push(new_subject);
+        self.subjects.push(new_subject.clone());
         self.record_action(SubjectsAction::CreateSubject(id));
+        let set_name = self.set_name(id, new_subject.get_root().id, new_subject.get_root().name.clone());
         self.get_subject_mut(id).unwrap()
     }
 
@@ -332,6 +334,9 @@ impl Subjects {
     ) -> Result<Uuid, SubjectsError> {
         let subject= self.get_subject_mut(subject_id)?;
         let (topic_id, action) = subject.add_parent_topic(topic.clone(), child_id)?;
+        if topic_id == subject.get_root().id {
+            let _ = self.set_name(subject_id, topic_id, topic.name);
+        }
         self.record_subject_action(subject_id, action);
         Ok(topic_id)
     }
@@ -377,8 +382,27 @@ impl Subjects {
         topic_id: Uuid,
         name: String
     ) -> Result<(), SubjectsError> {
+
+        let mut dissallowed_names = self.get_ids().iter().map(|subject_id| self.get_subject_name(*subject_id).unwrap()).collect::<Vec<String>>();
         let subject = self.get_subject_mut(subject_id)?;
-        let Some(action) = subject.set_name(topic_id, name)? else {return Ok(())};
+
+        let mut new_name = name.clone();
+        if topic_id == subject.get_root().id {
+            if let Some(index) = dissallowed_names.iter().position(|name| *name == subject.get_root().name){
+                dissallowed_names.swap_remove(index);
+            }
+            let mut count: i32 = 1;
+            while dissallowed_names.contains(&new_name) {
+                new_name = name.clone() + " " + &count.to_string()[..];
+                count += 1;
+            }
+        }
+
+        if subject.get_topic(topic_id).unwrap().name == new_name {
+            return Err(SubjectsError::SubjectError(ActionNotPermitted("The topic is already named that".to_string())))
+        }
+
+        let Some(action) = subject.set_name(topic_id, new_name)? else {return Ok(())};
         self.record_subject_action(subject_id, action);
         Ok(())
     }

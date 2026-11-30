@@ -1,4 +1,4 @@
-import { useRef, useEffect, useContext, useLayoutEffect, useState, Children } from "react"
+import { useRef, useEffect, useContext, useLayoutEffect, useImperativeHandle} from "react"
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { SubjectContext, CurrentTopicContext } from "./App";
@@ -11,7 +11,8 @@ import deleteImage from "./assets/delete.svg"
 import moveImage from "./assets/move.svg"
 import addParentTopicImage from "./assets/add-parent-topic.svg"
 function InfoBox({
-	topic
+	topic,
+	ref
 }){
 	const { subject, setSubject } = useContext(SubjectContext)
 	const { currentTopic, setCurrentTopic } = useContext(CurrentTopicContext)
@@ -21,6 +22,15 @@ function InfoBox({
 	const understandingRef = useRef();
 	const infoBoxRef = useRef();
 
+	useImperativeHandle(ref, () => ({
+		close() {
+			close();
+		},
+	}))
+
+	function close() {
+		setCurrentTopic(null)
+	}
 	async function addSubtopic() {
 		await invoke("add_subtopic", {subjectId: subject.id, id: topic.data.id, name:"new topic"});
 	}
@@ -43,20 +53,20 @@ function InfoBox({
 		}
 	}
 	async function setName(name) {
-		if (name != topic.data.name) {
-			if (name != "") {
-				await invoke("set_name", {subjectId: subject.id, id: topic.data.id, name:name});
-			}
-		}
+		await invoke("set_name", {subjectId: subject.id, id: topic.data.id, name:name})
+			.catch(err => {
+				if (err == "action not permitted: Cannot set name to empty string") {
+					return
+				} else if (err = "action not permitted: The topic is already named that") {
+					return
+				} else {
+					console.log(err)
+				}
+			});
 	}
 
 	function moveTopic(){
 		setMovingTopic(currentTopic)
-		setCurrentTopic(null)
-	}
-
-
-	function close() {
 		setCurrentTopic(null)
 	}
 	
@@ -65,51 +75,22 @@ function InfoBox({
 			setCurrentTopic(event.payload);
 		})
 
-		function handleNameChanged(e) {
-			setName(e.target.value)
-		}
-
-		if (nameRef.current != null){
-			nameRef.current.addEventListener("change", handleNameChanged)
-		}
-		function handleDifficultyChanged(e) {
-			setDifficulty(Number(e.target.value))
-		}
-
-		if (difficultyRef.current != null){
-			difficultyRef.current.addEventListener("change", handleDifficultyChanged)
-		}
-
-		function handleUnderstandingChanged(e) {
-			setUnderstanding(Number(e.target.value))
-		}
-
-		if (understandingRef.current != null){
-			understandingRef.current.addEventListener("change", handleUnderstandingChanged)
-		}
 		return () => {
-			if (nameRef.current != null) {
-				nameRef.current.removeEventListener("change", handleNameChanged)
-			}
-			if (difficultyRef.current != null) {
-				difficultyRef.current.removeEventListener("change", handleDifficultyChanged)
-			}
-			if (understandingRef.current != null) {
-				understandingRef.current.removeEventListener("change", handleUnderstandingChanged)
-			}
 			topicAdded.then((fn) => fn());
 		}
 	}, [])
 	useLayoutEffect(() => {
 		// when the infobox goes away record it's state
-		if (nameRef.current != null){
-			setName(nameRef.current.value)
-		}
-		if (difficultyRef.current != null) {
-			setDifficulty(Number(difficultyRef.current.value))
-		}
-		if (understandingRef.current != null) {
-			setUnderstanding(Number(understandingRef.current.value))
+		return () => {
+			if (nameRef.current != null){
+				setName(nameRef.current.value)
+			}
+			if (difficultyRef.current != null) {
+				setDifficulty(Number(difficultyRef.current.value))
+			}
+			if (understandingRef.current != null) {
+				setUnderstanding(Number(understandingRef.current.value))
+			}
 		}
 	}, [currentTopic])
 	

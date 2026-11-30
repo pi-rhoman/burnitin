@@ -19,6 +19,7 @@ function Tree({
 	var [movingTopic, setMovingTopic] = useState(null);
 	var [movingTarget, setMovingTarget] = useState(null);
 	var [zoom, setZoom] = useState(400);
+	const infoboxRef = useRef()
 	
 	let svg = useRef("svg");
 	let [dragging, setDragging] = useState(false);
@@ -41,11 +42,17 @@ function Tree({
 	// make the svg draggable
 	function onMouseDown (e) {
 		if (e.button===0){
-			if (e.target === svg.current) {
-				setCurrentTopic(null);
+			let closeInfoboxError = 0
+			if (infoboxRef.current) {
+				if (e.target === svg.current) {
+					closeInfoboxError = infoboxRef.current.close()
+				}
 			}
-			setDragging(true)}
+			if (closeInfoboxError === 0) {
+				setDragging(true)}
+			}
 	}
+
 
 	function onMouseMove(e) {
 		if (!dragging) {return}
@@ -413,6 +420,7 @@ function Tree({
 							<movingTopicContext.Provider key={index} value={{movingTopic: movingTopic, setMovingTopic: setMovingTopic}}>
 								<InfoBox
 									topic={topic}
+									ref={infoboxRef}
 									/>
 							</movingTopicContext.Provider>
 						)
