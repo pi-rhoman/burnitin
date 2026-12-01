@@ -116,7 +116,7 @@ impl SubjectState {
 
 
 #[tauri::command]
-fn create_subject(app: AppHandle, state: State<'_, Mutex<SubjectState>>) -> Result<(), Error> {
+fn create_subject(app: AppHandle, state: State<'_, Mutex<SubjectState>>) -> Result<Uuid, Error> {
     // create a new subject with a root topic and add it to subject state
     // then emit an event to notify the frontend of the change
     let state = &mut state.lock()?;
@@ -127,7 +127,7 @@ fn create_subject(app: AppHandle, state: State<'_, Mutex<SubjectState>>) -> Resu
     app.emit("subject-list-changed", subjects.get_ids())?;
     state.save_subject(new_subject_id)?;
     state.save_subject_ids()?;
-    Ok(())
+    Ok(new_subject_id)
 }
 
 #[tauri::command]
