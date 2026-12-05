@@ -56,13 +56,16 @@ function Toolbar(){
     useEffect(() => {
         if (subject != null){
             selectRef.current.value = subject.id
-        }
+        } else {
+		selectRef.current.value = null
+	}
     }, [subject, subjects])
     return (
-		<div className="Toolbar">
-			<select 
-                ref={selectRef} 
-                onChange={(e) => handleSubjectSelected(e.target.value)}
+	<div className="Toolbar">
+		<select 
+		ref={selectRef} 
+	    	defaultValue=""
+	    	onChange={(e) => handleSubjectSelected(e.target.value)}
                 >
                 
                 <optgroup>
@@ -87,7 +90,7 @@ function Toolbar(){
             <button onClick={deleteSubject} id="DeleteSubject">
                 <img src={deleteImage} alt="Delete Subject" />
             </button>
-		</div>
+	</div>
     )
 
 }

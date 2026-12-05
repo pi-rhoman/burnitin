@@ -4,7 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { SubjectContext, CurrentTopicContext } from "./App";
 import { movingTopicContext } from "./Tree";
 import AttributeSetter from "./AttributeSetter";
-import "./Infobox.css"
+import "./InfoBox.css"
 import closeImage from "./assets/close-x.svg"
 import addSubtopicImage from "./assets/add-subtopic.svg"
 import deleteImage from "./assets/delete.svg"
