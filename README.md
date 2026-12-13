@@ -3,8 +3,9 @@
 <img src="https://raw.githubusercontent.com/pi-rhoman/burnitin/master/docs/cover.png" alt="Burnitin" width="100%"/>
 <details>
 	<summary><b>Table of Contents</b></summary>
-	- [Features](#-features)
-	- [Getting Started](#-getting-started)
+
+* [Features](#-features)
+* [Getting Started](#-getting-started)
 </details>
 
 ## Features
