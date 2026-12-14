@@ -1,5 +1,5 @@
 {
-  "name": "burnitin3",
+  "name": "burnitin",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -18,7 +18,7 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",
-    "@vitejs/plugin-react": "^4.6.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "vite": "^8.4.3"
   },
   "packageManager": "yarn@4.18.0"
