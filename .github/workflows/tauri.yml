@@ -27,6 +27,9 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
+      - name: Enable Corepack
+        run: corepack enable
+      - uses: actions/checkout@v4
 
       - name: setup node
         uses: actions/setup-node@v4
