@@ -63,7 +63,7 @@ function Toolbar(){
     return (
 	<div className="Toolbar">
 		<select 
-		ref={selectRef} 
+		    ref={selectRef} 
 	    	defaultValue=""
 	    	onChange={(e) => handleSubjectSelected(e.target.value)}
                 >
@@ -76,20 +76,20 @@ function Toolbar(){
                     }
                 </optgroup>
                 <optgroup>
-                    <option value="New Subject">Create Subject</option>
+                    <option value="New Subject" onClick={(e) => handleSubjectSelected(e.target.value)}>Create Subject</option>
                 </optgroup>
-            </select>
-            <div>
-                <button onClick={undo}>
-                    <img src={undoImage} alt="Undo" />
-                </button>
-                <button onClick={redo}>
-                    <img src={redoImage} alt="Redo" />
-                </button>
-            </div>
-            <button onClick={deleteSubject} id="DeleteSubject">
-                <img src={deleteImage} alt="Delete Subject" />
+        </select>
+        <div>
+            <button onClick={undo}>
+                <img src={undoImage} alt="Undo" />
             </button>
+            <button onClick={redo}>
+                <img src={redoImage} alt="Redo" />
+            </button>
+        </div>
+        <button onClick={deleteSubject} id="DeleteSubject">
+            <img src={deleteImage} alt="Delete Subject" />
+        </button>
 	</div>
     )
 
