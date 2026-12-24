@@ -398,7 +398,12 @@ impl Subjects {
             }
         }
 
-        if subject.get_topic(topic_id).unwrap().name == new_name {
+        let topic = match subject.get_topic(topic_id) {
+            Err(err) => return Err(SubjectsError::SubjectError(err)),
+            Ok(topic) => topic
+        };
+        
+        if topic.name == new_name {
             return Err(SubjectsError::SubjectError(ActionNotPermitted("The topic is already named that".to_string())))
         }
 
