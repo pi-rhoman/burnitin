@@ -43,7 +43,7 @@ impl Subjects {
         let new_subject = Subject::new(id);
         self.subjects.push(new_subject.clone());
         self.record_action(SubjectsAction::CreateSubject(id));
-        let set_name = self.set_name(id, new_subject.get_root().id, new_subject.get_root().name.clone());
+        let _set_name = self.set_name(id, new_subject.get_root().id, new_subject.get_root().name.clone());
         self.get_subject_mut(id).unwrap()
     }
 

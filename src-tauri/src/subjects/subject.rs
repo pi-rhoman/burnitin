@@ -14,6 +14,8 @@ use serde::ser::SerializeStruct;
 use uuid::{Uuid};
 use std::fmt;
 
+const GRAPH_SCHEMA_VERSION:u32 = 1;
+
 #[derive(Debug, Clone)]
 pub struct SubjectAction{
     pub subject_id: Uuid,
@@ -60,6 +62,7 @@ pub enum SubjectActionKind {
 }
 #[derive(Clone)]
 pub struct Subject {
+    schema_version: u32,
     topics: StableGraph<Topic, (), Directed>,
     topic_indices: HashMap<Uuid, NodeIndex>,
     root_index: NodeIndex,
@@ -71,6 +74,7 @@ pub struct Subject {
 pub struct SubjectDTO {
     root: TopicDTO,
     id: Uuid,
+    schema_version:u32
 }
 
 struct SubjectVisitor {
@@ -99,6 +103,7 @@ impl<'de> Visitor<'de> for SubjectVisitor {
     {
         let mut uuid = None;
         let mut root = None;
+        let mut schema_version = None;
         while let Some(key) = access.next_key::<String>()? {
             match key.as_str() {
                 "id" => {
@@ -112,12 +117,15 @@ impl<'de> Visitor<'de> for SubjectVisitor {
                 "root" => {
                     root = Some(access.next_value::<TopicDTO>()?);
                 }
+                "schema_version" => {
+                    schema_version = Some(access.next_value::<u32>()?);
+                }
                 other => {
                     return Err(M::Error::custom(format!("non standard key {}", other)))?
                 }
             };
         }
-        Ok(Subject::from(uuid.unwrap(), root.unwrap()))
+        Ok(Subject::from(uuid.unwrap(), root.unwrap(), schema_version.unwrap()))
     }
 
 }
@@ -138,6 +146,7 @@ impl SubjectDTO {
         SubjectDTO {
             root: TopicDTO::from(subject.root_index, &topics),
             id: subject.id,
+            schema_version: subject.schema_version
         }
     }
 }
@@ -151,6 +160,7 @@ impl serde::Serialize for Subject {
         let mut s = serializer.serialize_struct("subjectdto", 2)?;
         s.serialize_field("root", &subject_dto.root)?;
         s.serialize_field("id", &subject_dto.id)?;
+        s.serialize_field("schema_version", &subject_dto.schema_version)?;
         s.end()
     }
 }
@@ -163,6 +173,7 @@ impl Subject {
         let mut topic_indices: HashMap<Uuid, NodeIndex> = HashMap::new();
         topic_indices.insert(root.id, root_index);
         Subject {
+            schema_version: GRAPH_SCHEMA_VERSION,
             topics: new_graph,
             topic_indices: topic_indices,
             id: id,
@@ -171,7 +182,7 @@ impl Subject {
         }
     }
 
-    fn from(id:Uuid, topic_dto: TopicDTO) -> Subject{
+    fn from(id:Uuid, topic_dto: TopicDTO, schema_version:u32) -> Subject{
         let mut new_graph: StableGraph<Topic, _, Directed> = StableGraph::new();
         let mut topic_indices: HashMap<Uuid, NodeIndex> = HashMap::new();
         let mut root = Topic::new(topic_dto.get_difficulty(), topic_dto.get_understanding(), topic_dto.get_name());
@@ -179,6 +190,7 @@ impl Subject {
         let root_index = new_graph.add_node(root.clone());
         topic_indices.insert(root.id, root_index);
         let mut res = Subject {
+            schema_version: schema_version,
             topics: new_graph,
             topic_indices: topic_indices,
             id: id,
