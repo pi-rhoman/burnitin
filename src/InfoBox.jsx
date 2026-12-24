@@ -60,7 +60,7 @@ function InfoBox({
 				} else if (err = "action not permitted: The topic is already named that") {
 					return
 				} else {
-					console.log(err)
+					throw err
 				}
 			});
 	}
@@ -82,6 +82,15 @@ function InfoBox({
 	useLayoutEffect(() => {
 		// when the infobox goes away record it's state
 		return () => {
+			// don't try to record the state of a deleted node
+			invoke("get_topic_id", {subjectId: subject.id, id: topic.data.id}).
+				catch(err => {
+					if (err.includes("no node by id:")) {
+						return
+					} else {
+						throw err
+					}	
+				})
 			if (nameRef.current != null){
 				setName(nameRef.current.value)
 			}

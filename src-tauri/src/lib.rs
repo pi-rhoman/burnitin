@@ -160,6 +160,15 @@ fn get_subject(state: State<'_, Mutex<SubjectState>>, subject_id: &str) -> Resul
     Ok(subject.clone())
 }
 
+
+#[tauri::command]
+fn get_topic_id(state: State<'_, Mutex<SubjectState>>, subject_id: &str, id: &str) -> Result<Uuid, Error> {
+    let subjects = &mut state.lock()?.subjects;
+    let subject_uuid: Uuid = Uuid::parse_str(subject_id)?;
+    let topic_uuid: Uuid = Uuid::parse_str(id)?;
+    Ok(subjects.get_topic(subject_uuid, topic_uuid)?.id)
+}
+
 #[tauri::command]
 fn get_ancestors(state: State<'_, Mutex<SubjectState>>, subject_id: &str, id: &str) -> Result<Vec<Uuid>, Error> {
     let subjects = &mut state.lock()?.subjects;
@@ -415,6 +424,7 @@ pub fn run() {
             create_subject,
             get_subject_ids,
             get_subject,
+            get_topic_id,
             add_subtopic,
             add_parent_topic,
             remove_topic,
